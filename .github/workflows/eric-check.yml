@@ -1,0 +1,107 @@
+name: Eric Cockpit Check
+on:
+  push:
+    branches: [eric]
+  schedule:
+    - cron: '17 1 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: eric-cockpit-check
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.repository == 'ericxie777/idrive7-cockpit-plus'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      base: ${{ steps.prepare.outputs.base }}
+      tag: ${{ steps.prepare.outputs.tag }}
+      sha: ${{ steps.prepare.outputs.sha }}
+      tree: ${{ steps.prepare.outputs.tree }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'push' && github.sha || 'eric' }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Prepare stable update
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then exit 0; fi
+          upstream=Hyperionism/idrive7-cockpit-plus
+          tag=$(gh api "repos/$upstream/releases?per_page=100" --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' | grep -E '^v[0-9]+[.][0-9]+[.][0-9]+$' | sort -V | tail -1)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Unexpected release tag $tag"; exit 1; }
+          git fetch --no-tags "https://github.com/$upstream.git" "refs/tags/$tag"
+          sha=$(git rev-parse 'FETCH_HEAD^{commit}')
+          if git merge-base --is-ancestor "$sha" HEAD; then
+            echo "Already includes $tag" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git -c user.name=Eric-CI -c user.email=ci@localhost merge --no-ff --no-commit "$sha"
+          git diff --cached --quiet -- .github/workflows || { echo "::error::Upstream workflow changed. Review manually."; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "tree=$(git write-tree)" >> "$GITHUB_OUTPUT"
+          echo "Testing $tag ($sha)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build and test
+        if: github.event_name == 'push' || steps.prepare.outputs.tag != ''
+        run: |
+          set -euo pipefail
+          python3 vendor/cauliflowermossgrape-idrive7-apps/kit/tools/build.py --app-root . --stub-sdk id7_cockpit_plus
+          REQUIRE_DIST=1 node test/run_tests.js
+          node test/fullview_companion_test.js
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' || steps.prepare.outputs.tag != ''
+        with:
+          name: eric-stub-test-${{ github.run_id }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+  candidate:
+    needs: verify
+    if: needs.verify.outputs.tag != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.verify.outputs.base }}
+          fetch-depth: 0
+      - name: Save tested merge for review
+        env:
+          TAG: ${{ needs.verify.outputs.tag }}
+          SHA: ${{ needs.verify.outputs.sha }}
+          TREE: ${{ needs.verify.outputs.tree }}
+          BASE: ${{ needs.verify.outputs.base }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags https://github.com/Hyperionism/idrive7-cockpit-plus.git "refs/tags/$TAG"
+          test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$SHA"
+          branch="eric-review/$TAG-$BASE"
+          git config user.name Eric-CI
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git merge --no-ff --no-commit "$SHA"
+          git diff --cached --quiet -- .github/workflows
+          test "$(git write-tree)" = "$TREE"
+          if git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+            test "$(git rev-parse "origin/$branch^{tree}")" = "$TREE"
+          else
+            git commit -m "Merge Hyperionism $TAG for Eric review"
+            git push origin "HEAD:refs/heads/$branch"
+          fi
+          echo "Review [changes](https://github.com/$GITHUB_REPOSITORY/compare/eric...$branch)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Mac: python3 ~/Downloads/EricCockpit.py accept $TAG" >> "$GITHUB_STEP_SUMMARY"
