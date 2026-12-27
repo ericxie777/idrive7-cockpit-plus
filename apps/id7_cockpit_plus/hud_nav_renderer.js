@@ -461,13 +461,13 @@ function measureExitBadge(cv, badge, fontSz) {
     return Math.max(32, Math.round(cv.textWidth(badge, sz, ROPTS) + 16));
 }
 
-function drawExitBadge(cv, badge, x, y, h, fontSz) {
+function drawExitBadge(cv, badge, x, y, h, fontSz, textColor) {
     const sz = fontSz || 19;
     const bw = measureExitBadge(cv, badge, sz);
     cv.roundRect(x - 1, y - 1, bw + 2, h + 2, 7, OUTLINE);
     cv.roundRect(x, y, bw, h, 6, EXIT_GREEN);
     cv.strokeRoundRect(x + 1, y + 1, bw - 2, h - 2, 5, 1.5, EXIT_BORDER);
-    cv.text(badge, Math.round(x + bw / 2), Math.round(y + h - (h <= 24 ? 5 : 7)), sz, [248, 252, 250, 255], COPTS);
+    cv.text(badge, Math.round(x + bw / 2), Math.round(y + h - (h <= 24 ? 5 : 7)), sz, textColor || [248, 252, 250, 255], COPTS);
     return bw;
 }
 

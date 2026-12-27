@@ -5318,7 +5318,7 @@ class OverlayRenderer {
         const rxBase = boxX + padX + arrowSlotW + innerGap;
         const rightEdge = boxX + boxW - padX;
         if (badge) {
-            drawExitBadge(cv, badge, rightEdge - bw, Math.max(6, Math.round(14 * sc)), badgeH, badgeFont);
+            drawExitBadge(cv, badge, rightEdge - bw, Math.max(6, Math.round(14 * sc)), badgeH, badgeFont, '#ffffff');
         }
 
         const distY = Math.round(cv.h * 0.46);
@@ -5333,20 +5333,20 @@ class OverlayRenderer {
                 Math.max(4, boxX + 6),
                 Math.max(4, availEnd - distBlockW)
             );
-            const dw = drawTxt(cv, dFit.text, distStartX, distY, dFit.size, COL.white, { font: 'bold', align: 'left' });
+            const dw = drawTxt(cv, dFit.text, distStartX, distY, dFit.size, '#ffffff', { font: 'bold', align: 'left' });
             if (unitStr) {
-                drawTxt(cv, unitStr, distStartX + dw + unitGap, distY - Math.max(1, Math.round(2 * sc)), unitFont, '#7dc4ff', { font: 'bold', align: 'left' });
+                drawTxt(cv, unitStr, distStartX + dw + unitGap, distY - Math.max(1, Math.round(2 * sc)), unitFont, '#ffffff', { font: 'bold', align: 'left' });
             }
             const halfRoad = Math.round(roadW / 2);
             const roadCx = clamp(zoneMid, Math.max(4, rxBase - 16) + halfRoad, Math.max(Math.max(4, rxBase - 16) + halfRoad, rightEdge - halfRoad));
-            drawTxt(cv, rFit.text, roadCx, roadY, rFit.size, '#dbe7f5', { font: 'bold', align: 'center' });
+            drawTxt(cv, rFit.text, roadCx, roadY, rFit.size, '#ffffff', { font: 'bold', align: 'center' });
         } else {
             const rx = clamp(rxBase + txtOff, Math.max(4, boxX + arrowSlotW + 2), Math.max(Math.max(4, boxX + arrowSlotW + 2), rightEdge - 48));
-            const dw = drawTxt(cv, dFit.text, rx, distY, dFit.size, COL.white, { font: 'bold', align: 'left' });
+            const dw = drawTxt(cv, dFit.text, rx, distY, dFit.size, '#ffffff', { font: 'bold', align: 'left' });
             if (unitStr) {
-                drawTxt(cv, unitStr, rx + dw + unitGap, distY - Math.max(1, Math.round(2 * sc)), unitFont, '#7dc4ff', { font: 'bold', align: 'left' });
+                drawTxt(cv, unitStr, rx + dw + unitGap, distY - Math.max(1, Math.round(2 * sc)), unitFont, '#ffffff', { font: 'bold', align: 'left' });
             }
-            drawTxt(cv, rFit.text, rx, roadY, rFit.size, '#dbe7f5', { font: 'bold', align: 'left' });
+            drawTxt(cv, rFit.text, rx, roadY, rFit.size, '#ffffff', { font: 'bold', align: 'left' });
         }
         return true;
     }
@@ -5393,7 +5393,7 @@ class OverlayRenderer {
                 parts.push(Math.round(eta.remainMeters) + ' m');
             }
         }
-        const tailStr = parts.length ? ((etaPrefix ? '  |  ' : '') + parts.join('  |  ')) : '';
+        const tailStr = parts.length ? ((etaPrefix ? '  ·  ' : '') + parts.join('  ·  ')) : '';
         const rawFull = etaPrefix + tailStr;
         if (!rawFull) return false;
 
@@ -5403,11 +5403,11 @@ class OverlayRenderer {
         if (etaPrefix && fit.text.indexOf(etaPrefix) === 0) {
             const fullW = cv.textWidth(fit.text, fit.size, { font: 'bold' });
             const startX = Math.max(10, Math.round((cv.w - fullW) / 2));
-            const pw = drawTxt(cv, etaPrefix, startX, baseY, fit.size, '#5bc8ff', { font: 'bold', align: 'left' });
+            const pw = drawTxt(cv, etaPrefix, startX, baseY, fit.size, '#ffffff', { font: 'bold', align: 'left' });
             const rem = fit.text.slice(etaPrefix.length);
-            if (rem) drawTxt(cv, rem, startX + pw, baseY, fit.size, COL.white, { font: 'bold', align: 'left' });
+            if (rem) drawTxt(cv, rem, startX + pw, baseY, fit.size, '#ffffff', { font: 'bold', align: 'left' });
         } else {
-            drawTxt(cv, fit.text, Math.round(cv.w / 2), baseY, fit.size, COL.white, { font: 'bold', align: 'center' });
+            drawTxt(cv, fit.text, Math.round(cv.w / 2), baseY, fit.size, '#ffffff', { font: 'bold', align: 'center' });
         }
         return true;
     }
