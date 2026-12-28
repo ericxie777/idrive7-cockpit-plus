@@ -1191,6 +1191,43 @@ CardBox detectGuidanceCard(const uint8_t *frame, uint32_t fw, uint32_t fh, Pixel
     const bool dockLeft = hasCarplayDock(frame, fw, fh, fmt, 1);
     const bool dockRight = hasCarplayDock(frame, fw, fh, fmt, 2);
 
+    // New CarPlay LHD Dashboard layout observed on G06: map tile ends
+    // near 68%, Amap badge is lower, and the guidance/media gap stays near 50%.
+    // Require all three anchors before accepting the alternate layout.
+    if (dockLeft && hasBlueMapBadge(frame,fw,fh,fmt,(int)(fw*0.078f),
+                                 (int)(fh*0.794f),(int)(fw*0.019f),(int)(fh*0.045f))) {
+        const int seam = (int)(fw*0.680f);
+        int hits = 0, samples = 0;
+        for (int y=fh/10;y<(int)fh*9/10;y+=8) {
+            uint8_t a,b,c,d,e,f;
+            readRgb(frame,fw,fmt,seam-fw/100,y,a,b,c);
+            readRgb(frame,fw,fmt,seam+fw/100,y,d,e,f);
+            if (colorDistL1(a,b,c,d,e,f)>=24) ++hits;
+            ++samples;
+        }
+        bool gap=false;
+        for (int y=(int)(fh*0.485f);y<=(int)(fh*0.515f);y+=3) {
+            int n=0,k=0;
+            for (int x=(int)(fw*0.72f);x<(int)(fw*0.97f);x+=10) {
+                uint8_t a,b,c,d,e,f;
+                readRgb(frame,fw,fmt,x,y-6,a,b,c);
+                readRgb(frame,fw,fmt,x,y+6,d,e,f);
+                if (colorDistL1(a,b,c,d,e,f)>=22) ++n;
+                ++k;
+            }
+            if (k>=12 && n*5>=k*3) { gap=true; break; }
+        }
+        if (samples>=12 && hits*5>=samples*3 && gap) {
+            out.dashboard=out.valid=true;
+            out.side=1;
+            out.pct=RoiPct{68.6f,1.5f,30.9f,48.0f};
+            const RectPx bounds=roiToPx(out.pct,fw,fh);
+            out.x0=bounds.x0; out.x1=bounds.x1;
+            out.y0=bounds.y0; out.y1=out.cardBottomY=bounds.y1;
+            return out;
+        }
+    }
+
     // Dashboard places the guidance/media stack opposite the Dock. The Amap
     // badge stays at the lower LEFT of the map tile on both steering sides.
     for (int side : {1, 2}) {
@@ -1964,8 +2001,17 @@ bool extractLaneCutout(const uint8_t *frame, uint32_t fw, uint32_t fh, PixelForm
         // Old web calibrations stored the previous default, above the lane strip.
         const RoiPct &r = cfg.laneDashboard;
         const bool legacy = r.x == 71 && r.y == 26 && r.w == 22 && r.h == 11;
-        RoiPct base = adj(legacy ? VisionConfig().laneDashboard : r);
-        const char *tag = rhd ? "laneDashboard_rhd" : "laneDashboard";
+        const bool wide = !rhd && card->pct.x >= 68.0f;
+        const RoiPct defaults = VisionConfig().laneDashboard;
+        const bool defaultRoi = r.x == defaults.x && r.y == defaults.y && r.w == defaults.w && r.h == defaults.h;
+        RoiPct base = adj(legacy ? defaults : r);
+        if (wide && (legacy || defaultRoi)) base = {71.0f,40.0f,26.0f,8.0f};
+        if (wide && base.x < 69.0f) {
+            const float end = base.x + base.w;
+            base.x = 69.0f;
+            base.w = end - base.x;
+        }
+        const char *tag = wide ? "laneDashboardWide" : (rhd ? "laneDashboard_rhd" : "laneDashboard");
         int baseBgLuma = -1;
         if (acceptLane(base, tag, false, 0, &baseBgLuma)) return true;
         // Stay inside the tile. Never widen the search into the lyrics row.
@@ -2021,6 +2067,14 @@ bool extractLaneCutout(const uint8_t *frame, uint32_t fw, uint32_t fh, PixelForm
 
     // 2. Dynamic anchor to detected guidance card bottom (adapts to 10.25" & 12.3", LHD & RHD, normal & shifted cards)
     if (card && card->valid && card->pct.w >= 14.0f) {
+        // Amap shifted header can terminate exactly at its lane divider.
+        // Try the strip immediately below, constrained to the card width.
+        if (out->appName == "amap" && card->pct.y >= 16.0f && card->pct.y <= 23.0f && card->pct.h < 23.0f &&
+            (!juncPtr || !juncPtr->active)) {
+            const float top=card->pct.y+card->pct.h+0.5f;
+            RoiPct strip{card->pct.x+2.0f,top,card->pct.w-4.0f,9.0f};
+            if (acceptLane(strip,rhd ? "laneUpperShifted_rhd" : "laneUpperShifted",false)) return true;
+        }
         // The toolbar moves the whole card by 18% of screen height.
         // On highways the service banner can truncate the detected card.
         if (card->pct.y >= 16 && card->pct.y <= 23 &&
@@ -2242,6 +2296,7 @@ void VisionPipeline::processFrame(const uint8_t *frame, uint32_t fw, uint32_t fh
         CardBox tile;
         tile.side = lastLane_.roiName == "laneDashboard_rhd" ? 2 : 1;
         tile.dashboard = tile.valid = true;
+        if (lastLane_.roiName == "laneDashboardWide") tile.pct = {68.6f,1.5f,30.9f,48.0f};
         LaneResult check;
         if (hasCarplayDock(frame, fw, fh, fmt, tile.side) &&
             extractLaneCutout(frame, fw, fh, fmt, cfg, &check, tile.side, &tile) &&

@@ -1,8 +1,8 @@
 {
   "id": "id7_cockpit_plus",
-  "title": "Cockpit+",
+  "title": "Cockpit+ (Eric)",
   "description": "Cockpit+ for BMW iDrive 7 (KOMBI4 + HUD): calibrated KOMBI4 bezel SDF FullView with 340/7 halo & custom fade width, symmetric Center Small Map (0x203), Pure Stock 0x100+0x200 mode, smooth BC card cycling, camera-clearance turn card & ETA pill, and bold HUD navigation",
-  "version": "0.10.6",
+  "version": "0.10.602",
   "autostart": true,
   "license": "GPL-3.0-only",
   "vendor": "idrive7-cockpit-plus",
@@ -13,6 +13,7 @@
   },
   "bundleNotices": [
     "ID7 Cockpit+ (id7_cockpit_plus)",
+    "Personal modifications by ericxie777, 2026-12-28; based on Hyperionism v0.10.6.",
     "Copyright (C) 2026 Hyperionism (国境线)",
     "Official Repository: https://github.com/Hyperionism/idrive7-cockpit-plus",
     "Project Support Page: https://hyperionism.github.io/cockpit-plus-donate/",
@@ -184,7 +185,7 @@
   "requires": {
     "cluster-render": "2.9.12",
     "waze-on-cluster": "2.9.15",
-    "cockpit-fullview": "1.2.24"
+    "cockpit-fullview": "1.2.25"
   },
   "signals": {
     "de.bmw.infotainment.controlelements.FrontCCU": {

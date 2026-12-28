@@ -3421,7 +3421,7 @@ function inBox(x, y, box) {
     await test('Cockpit+ app.json, mgu-repo.json, package.json, icon.png & build_catalog.js offline validation', () => {
         const appSpec = JSON.parse(fs.readFileSync(path.join(APP_DIR, 'app.json'), 'utf8'));
         assert.strictEqual(appSpec.id, 'id7_cockpit_plus');
-        assert.strictEqual(appSpec.title, 'Cockpit+');
+        assert.strictEqual(appSpec.title, 'Cockpit+ (Eric)');
         assert.strictEqual(appSpec.loggingId, 'OA7C');
         const { UPSTREAM_PINS: pinsReq } = require(path.join(ROOT, 'native', 'fullview-patch'));
         const compReq = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'cockpit-fullview', 'component.json'), 'utf8'));
@@ -3963,6 +3963,94 @@ function inBox(x, y, box) {
         assert.strictEqual(nt.snapshot(wall0 + 10500, 11500, 480).eta, null, 'Stuck 0m arrival with no maneuver must auto-clear after 8s');
     });
 
+    await test('Eric navigation distance units follow car language in cluster, ETA and HUD', () => {
+        const i18n = require(path.join(KIT_RT, 'i18n'));
+        const oldLang = i18n.getLanguage(), oldSys = i18n.getSystemLanguage();
+        const r = new OverlayRenderer({ allowPanel: true });
+        const cfg = (lang) => { i18n.setSystemLanguage(lang); return i18n.setLanguage('auto'); };
+        const record = (w, h, fn) => {
+            const cv = new Canvas(w, h), calls = [];
+            const original = cv.text.bind(cv);
+            cv.text = function (str, ...args) {
+                calls.push(String(str));
+                return original(str, ...args);
+            };
+            fn(cv);
+            return calls;
+        };
+        try {
+            for (const [lang, meters, km, miles, yards, feet, min, hours] of [
+                ['zh_CN','米','公里','英里','码','英尺','分钟','小时'],
+                ['zh_TW','公尺','公里','英里','碼','英尺','分鐘','小時'],
+                ['en_US','m','km','mi','yd','ft','min','h'],
+            ]) {
+                cfg(lang);
+                for (const [unit, label] of [['m',meters],['km',km],['mi',miles],['yd',yards],['ft',feet]]) {
+                    const guide = Object.freeze({ kind:'turn', dir:'STRAIGHT_ON', road:'Main St', dist:'4.2', unit });
+                    assert.strictEqual(unitsMod.localizeNavDistanceUnit(unit), label);
+                    const turn = record(400,96, cv => r._paintClusterTurnCard(cv, guide, unitsMod.METRIC_PRESET, 'none', 1, 'center'));
+                    assert(turn.includes(label), 'Missing turn label ' + lang + ' ' + label);
+                    const hud = record(HUD_NAV_W,232, cv => drawHudNav(cv, guide, {}));
+                    assert(hud.includes(label), 'Missing HUD label ' + lang + ' ' + label);
+                    assert.strictEqual(guide.unit, unit);
+                }
+                // Localized unit and road name must have the same size,
+                // including long values, exit badges, narrow map slot and all alignments.
+                for (const [w, h, scale] of [[400,96,1],[380,90,1],[300,72,0.75]]) {
+                    for (const align of ['center','left','auto_fit']) {
+                        const guide = {kind:'turn',dir:'RIGHT',road:'Main St',dist:'123.4',unit:'km',exitBadge:'14B'};
+                        const cv = new Canvas(w,h), draws=[];
+                        const original=cv.text.bind(cv);
+                        cv.text = function(str,x,y,size,col,opts) {
+                            draws.push({str:String(str),x,y,size,col,opts});
+                            return original(str,x,y,size,col,opts);
+                        };
+                        r._paintClusterTurnCard(cv,guide,unitsMod.METRIC_PRESET,'none',scale,align,0);
+                        const n = draws.filter(d=>d.str==='123.4').slice(-1)[0];
+                        const u = draws.filter(d=>d.str===km).slice(-1)[0];
+                        const badge = draws.filter(d=>d.str==='14B').slice(-1)[0];
+                        const road = draws.filter(d=>d.str==='Main St').slice(-1)[0];
+                        assert(n && u && badge && road, 'Distances and labels must be fully rendered');
+                        assert.strictEqual(road.size,u.size);
+                        assert.strictEqual(n.size,Math.round(36*scale));
+                        assert.strictEqual(n.y,u.y);
+                        assert.strictEqual(n.opts.font,'map_semibold');
+                        assert.strictEqual(road.opts.font,u.opts.font);
+                        const uRight=u.x+cv.textWidth(u.str,u.size,u.opts);
+                        const badgeLeft=badge.x-(cv.textWidth(badge.str,badge.size,badge.opts)+16)/2;
+                        assert(uRight<=badgeLeft+1,'Localized distance must not overlap exit badge: '+align+' '+lang+' '+w);
+                    }
+                }
+                for (const [remainMeters, units, expected] of [[7800,unitsMod.METRIC_PRESET,'7.8 '+km],
+                    [350,unitsMod.METRIC_PRESET,'350 '+meters],[8046.72,unitsMod.US_PRESET,'5.0 '+miles]]) {
+                    const eta = { text:'19:21', remainSec:1200, remainMeters };
+                    for (const width of [400,360]) {
+                        const text = record(width,46, cv => r._paintClusterEtaPill(cv, eta, units, 'none', 1)).join(' ');
+                        assert(text.includes(expected), 'ETA distance clipped/missing: '+lang+' '+expected+' '+text);
+                        assert(text.includes(lang==='en_US'?'20 min':'20'+min));
+                        assert(text.includes('·'));
+                    }
+                }
+                const longEta = record(400,46, cv => r._paintClusterEtaPill(cv, {text:'19:21',remainSec:4800,remainMeters:7800},unitsMod.METRIC_PRESET,'none',1)).join(' ');
+                assert(longEta.includes('1'+hours));
+                assert(longEta.includes(lang==='en_US'?'20m':'20'+min));
+                assert(longEta.includes('7.8 '+km), 'Long ETA clipped: '+longEta);
+                assert.strictEqual(unitsMod.localizeNavDistanceText('100 yd'), '100 '+yards);
+                assert.strictEqual(unitsMod.localizeNavDistanceUnit('unknown'), 'unknown');
+                const thenGuide={kind:'turn',dir:'RIGHT',dist:'0.4',unit:'mi',uk:true,then:{kind:'turn',dir:'LEFT',gap:91.44}};
+                const thenText=record(264,232,cv=>drawHudNav(cv,thenGuide,{})).join(' ');
+                assert(thenText.includes('100 '+yards), 'HUD secondary imperial gap changed: '+thenText);
+            }
+            const guide={kind:'turn',dir:'RIGHT',dist:'350',unit:'m'};
+            cfg('en_US'); const enKey=hudNavKey(guide);
+            cfg('zh_CN'); assert.notStrictEqual(hudNavKey(guide),enKey);
+        } finally {
+            i18n.setSystemLanguage(oldSys);
+            i18n.setLanguage(oldLang);
+            r.close();
+        }
+    });
+
     /* 33. High-Speedometer Responsiveness (Event Fast-Path + Native GPU Text Layer) & Speed Display Offset */
     await test('formatSpeed offset compensation, event-driven renderSpeedFast & cluster-render GPU text speedometer', () => {
         // 1. Speed display offset math & standstill guard
@@ -4004,13 +4092,57 @@ function inBox(x, y, box) {
         assert.strictEqual(rBmp.lastSummary.speedGpuText, false);
         const pxBefore = bmpOps.pixels.length;
         // Same rounded displayed speed ('83') -> zero uploads!
-        assert.strictEqual(rBmp.renderSpeedFast(80.2, unitsMod.METRIC_PRESET, { enabled: true, speedDisplayOffset: '3' }), false);
+        assert.strictEqual(rBmp.renderSpeedFast(80.2, unitsMod.METRIC_PRESET, { enabled: true, speedDisplayOffset: '3' }, 1033), false);
         assert.strictEqual(bmpOps.pixels.length, pxBefore);
         // Changed speed (85 + 3 = '88') -> uploads ONLY speed layer!
-        assert.strictEqual(rBmp.renderSpeedFast(85, unitsMod.METRIC_PRESET, { enabled: true, speedDisplayOffset: '3' }), true);
+        assert.strictEqual(rBmp.renderSpeedFast(85, unitsMod.METRIC_PRESET, { enabled: true, speedDisplayOffset: '3' }, 1066), true);
         assert.strictEqual(bmpOps.pixels.length, pxBefore + 1);
         assert.strictEqual(bmpOps.pixels[bmpOps.pixels.length - 1].ref, rBmp.layers.speed.ref);
+        // A full render and the fast path must not bypass the same display hold.
+        const cfgBmp = { enabled: true, mapHostMode: 'fullview_dials', speedDisplayOffset: '3' };
+        const step = Object.assign({}, model, { telemetry: Object.assign({}, model.telemetry, { speedKmh: 85.6 }) });
+        assert.strictEqual(rBmp.renderSpeedFast(85.6, unitsMod.METRIC_PRESET, cfgBmp, 1100), false);
+        rBmp.render(step, cfgBmp, 1150);
+        assert.strictEqual(rBmp._lastSpeedCtx.valStr, '88');
+        rBmp.render(step, cfgBmp, 1350);
+        assert.strictEqual(rBmp._lastSpeedCtx.valStr, '89');
+        assert.strictEqual(rBmp.renderSpeedFast(0, unitsMod.METRIC_PRESET, cfgBmp, 1360), true);
+        assert.strictEqual(rBmp._lastSpeedCtx.valStr, '0');
         rBmp.close();
+
+        // Jitter suppression, bounded deviation, immediate invalid/stop/start
+        // and setting changes, plus stable-value convergence in a deterministic clock.
+        const stabilizer = new OverlayRenderer({ allowPanel: true });
+        const sample = (kmh, ms, units, offset) => stabilizer._formatPanelSpeed(kmh, units || unitsMod.METRIC_PRESET, offset || '0', ms).value;
+        assert.strictEqual(sample(59.4, 1000), '59');
+        for (let i = 1; i <= 20; i++) {
+            assert.strictEqual(sample(i % 2 ? 59.6 : 59.4, 1000 + i * 33), '59');
+        }
+        assert.strictEqual(sample(59.6, 1700), '59');
+        assert.strictEqual(sample(59.6, 1950), '60');
+        assert.strictEqual(sample(63, 1983), '63');
+        assert.strictEqual(sample(60, 2016), '60');
+        assert.strictEqual(sample(null, 2049), '--');
+        assert.strictEqual(sample(60, 2082), '60');
+        assert.strictEqual(sample(0.2, 2115), '0');
+        assert.strictEqual(sample(1.1, 2148), '1');
+        assert.strictEqual(sample(100, 2181, unitsMod.US_PRESET, '2'), '64');
+        assert.strictEqual(sample(100, 2214, unitsMod.METRIC_PRESET, 'oem'), unitsMod.formatSpeed(100, unitsMod.METRIC_PRESET, 'oem').value);
+        let ms = 2300;
+        for (let i = 0; i <= 80; i++) {
+            const v = 100 + i * 0.3;
+            const raw = Number(unitsMod.formatSpeed(v, unitsMod.METRIC_PRESET, '0').value);
+            assert(Math.abs(Number(sample(v, ms)) - raw) <= 1);
+            ms += 33;
+        }
+        for (let i = 80; i >= 0; i--) {
+            const v = 100 + i * 0.3;
+            const raw = Number(unitsMod.formatSpeed(v, unitsMod.METRIC_PRESET, '0').value);
+            assert(Math.abs(Number(sample(v, ms)) - raw) <= 1);
+            ms += 33;
+        }
+        assert.strictEqual(sample(100, ms + 1500), '100');
+        stabilizer.close();
 
         // 3. GPU native text layer mode (cr.texts = true) + SignalHub.onSpeedChange trigger
         const gpuOps = { fonts: [], texts: [], setTexts: [], sets: [], drops: [], pixels: [] };
@@ -4047,10 +4179,15 @@ function inBox(x, y, box) {
 
         const pxAfterInit = gpuOps.pixels.length;
         // Fast speed update sends setText only -> ZERO pixel uploads!
-        assert.strictEqual(rGpu.renderSpeedFast(90, unitsMod.METRIC_PRESET, cfgGpu), true); // 90*1.025+1.5 = 93.75 -> 94
+        assert.strictEqual(rGpu.renderSpeedFast(90, unitsMod.METRIC_PRESET, cfgGpu, 2033), true); // 90*1.025+1.5 = 93.75 -> 94
         assert.strictEqual(gpuOps.pixels.length, pxAfterInit, 'GPU text speed update must transmit ZERO bitmap pixels');
         assert.strictEqual(gpuOps.setTexts.length, 2);
         assert.strictEqual(gpuOps.setTexts[1].text, '94');
+        const gpuStep = Object.assign({}, model, { telemetry: Object.assign({}, model.telemetry, { speedKmh: 90.9 }) });
+        assert.strictEqual(rGpu.renderSpeedFast(90.9, unitsMod.METRIC_PRESET, cfgGpu, 2066), false);
+        rGpu.render(gpuStep, cfgGpu, 2100);
+        assert.strictEqual(rGpu._lastSpeedCtx.valStr, '94');
+        assert.strictEqual(gpuOps.setTexts.length, 2, 'Full render must not bypass the GPU display stabilizer');
 
         // Switching font style drops text layers BEFORE dropping font + shadowFont refs
         rGpu.render(model, Object.assign({}, cfgGpu, { speedFontStyle: 'oem' }), 2250);
@@ -6173,17 +6310,18 @@ function inBox(x, y, box) {
         assert.strictEqual(Boolean(r.layers.hud_cid_lane && r.layers.hud_cid_lane.visible), true, 'Native SOME/IP lanes must render in hud_cid_lane below junction');
         assert(r.layers.hud_junction.rect.y + r.layers.hud_junction.rect.h <= r.layers.hud_cid_lane.rect.y,
             'hud_junction must not overlap native lane bar below it');
-        let laneInk = 0, brightWhiteInk = 0, blueUnderlineInk = 0;
+        let laneInk = 0, brightWhiteInk = 0, blueUnderlineInk = 0, whiteUnderlineInk = 0;
         const lCv = r.layers.hud_cid_lane.cv;
         for (let i = 0; i < lCv.d.length; i += 4) {
             const rr = lCv.d[i], gg = lCv.d[i + 1], bb = lCv.d[i + 2], aa = lCv.d[i + 3];
             if (aa > 80) laneInk++;
             if (aa > 200 && rr > 220 && gg > 220 && bb > 220) brightWhiteInk++;
             if (aa > 200 && bb > 220 && gg > 170 && rr < 90) blueUnderlineInk++;
+            if (Math.floor(i / 4 / lCv.w) >= Math.round((lCv.h - 6) / 2) + Math.max(16, Math.min(38, lCv.h - 14)) / 2 + 2 && aa > 200 && rr > 240 && gg > 240 && bb > 240) whiteUnderlineInk++;
         }
         assert(laneInk > 80, 'Native lane bar canvas must contain rendered lane arrows, got ' + laneInk);
         assert(brightWhiteInk >= 40, 'Recommended (hi=true) lane arrow must render in bright white, got ' + brightWhiteInk);
-        assert(blueUnderlineInk >= 20, 'Recommended (hi=true) lane must render cyan/blue highlight underline, got ' + blueUnderlineInk);
+        assert(blueUnderlineInk === 0 && whiteUnderlineInk >= 20, 'Recommended (hi=true) lane must render white highlight underline, got ' + whiteUnderlineInk);
 
         // 1b. A retired lane preference cannot change the selected HUD navigation style.
         r.render(juncWithNativeLanesModel, {
@@ -8678,11 +8816,11 @@ function inBox(x, y, box) {
         assert.strictEqual(mg.visible, true, 'offline-changed GPU marquee must reveal once drained');
         rReal.close();
 
-        // 8. app.json must keep default 192 MB budget (no memoryKB override), brakeIndicator default 'off', and synced 0.10.6 / 1.2.24 / 2.9.15 versions
+        // 8. app.json must keep default 192 MB budget (no memoryKB override), brakeIndicator default 'off', and synced 0.10.602 / 1.2.25 / 2.9.15 versions
         const appSpec2 = JSON.parse(fs.readFileSync(path.join(APP_DIR, 'app.json'), 'utf8'));
         assert.strictEqual(appSpec2.memoryKB, undefined, 'app.json must NOT set memoryKB override');
-        assert.strictEqual(appSpec2.version, '0.10.6', 'app.json version must be 0.10.6');
-        assert.strictEqual(appSpec2.requires['cockpit-fullview'], '1.2.24', 'app.json must require cockpit-fullview 1.2.24');
+        assert.strictEqual(appSpec2.version, '0.10.602', 'app.json version must be 0.10.602');
+        assert.strictEqual(appSpec2.requires['cockpit-fullview'], '1.2.25', 'app.json must require cockpit-fullview 1.2.25');
         assert.strictEqual(appSpec2.requires['waze-on-cluster'], '2.9.15', 'app.json must require waze-on-cluster 2.9.15');
         const brakeItem = appSpec2.settings.find((it) => it && it.key === 'brakeIndicator');
         assert.strictEqual(brakeItem && brakeItem.default, 'off', 'brakeIndicator default in app.json must be off');
@@ -9170,17 +9308,19 @@ function inBox(x, y, box) {
         }
         const cvLane = new KitCanvas(220, 64);
         rLane._paintCidLaneBar(cvLane, rgba, sw, sh, { mode: 'hud' });
-        // Measure the arrow body only (neutral bright pixels, excluding the cyan underline bar 2px below)
-        let minY = 64, maxY = -1;
+        // Measure the arrow body only (neutral bright pixels, excluding the white underline bar 2px below)
+        let minY = 64, maxY = -1, underlinePixels = 0;
         for (let y = 0; y < 64; y++) {
             for (let x = 0; x < 220; x++) {
                 const o = (y * 220 + x) * 4;
+                if (cvLane.d[o + 3] >= 120 && cvLane.d[o] === 255 && cvLane.d[o + 1] === 255 && cvLane.d[o + 2] === 255) { underlinePixels++; continue; }
                 if (cvLane.d[o + 3] >= 120 && cvLane.d[o] >= 200 && cvLane.d[o + 1] >= 200 && cvLane.d[o + 2] >= 200) {
                     if (y < minY) minY = y;
                     if (y > maxY) maxY = y;
                 }
             }
         }
+        assert(underlinePixels >= 20, "CID lane cutout must retain a white recommended-lane underline");
         const paintedH = maxY >= minY ? (maxY - minY + 1) : 0;
         assert.ok(paintedH > 0 && paintedH <= 23, 'clipped 20px cutout arrow must cap upscale at 1.10x (~22px), got ' + paintedH);
         rLane.close();

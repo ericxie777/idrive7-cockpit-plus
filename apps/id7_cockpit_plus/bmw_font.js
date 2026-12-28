@@ -714,6 +714,7 @@ let origResolveFn = null;
 let bmwTtfRg = null;
 let bmwTtfLg = null;
 let latinPackTried = false;
+let bundledLatinTtf = null;
 let cjkTtf = null;
 let cjkTried = false;
 let cjkSource = '';
@@ -823,6 +824,21 @@ function cjkForGlyph(cp, log) {
     }
     return extraCjk;
 }
+// Explicit map text families do not change the globally selected stock BMW font.
+function mapCjkTtf(log) {
+    if (!stockCjk) return loadCjkVectorTtf(log);
+    if (!extraTried) {
+        extraTried = true;
+        try {
+            const pack = path.join(__dirname, CJK_PACK_FILENAME);
+            const raw = fs.readFileSync(pack);
+            if (raw.toString('ascii', 0, 5) !== 'CGOT1') return null;
+            extraCjk = openCachedCjkTtf(raw.length) ||
+                saveAndOpenDiskCjkTtf(zlib.inflateSync(raw.slice(12)), raw.length, log);
+        } catch (e) { if (log && log.info) log.info('bmw_font: map CJK unavailable ' + e.message); }
+    }
+    return extraCjk;
+}
 let fontCacheDir = '';
 let activeSource = 'bundled_ubuntu';
 let activeFontDir = '';
@@ -832,7 +848,7 @@ const dynHandleCache = Object.create(null);
 const glyphCache = new Map();
 
 function loadBundledLatinTtf(log) {
-    if (latinPackTried) return null;
+    if (latinPackTried) return bundledLatinTtf;
     latinPackTried = true;
     const packPath = path.join(__dirname, LATIN_PACK_FILENAME);
     try {
@@ -841,6 +857,7 @@ function loadBundledLatinTtf(log) {
         if (raw.length < 16 || raw.toString('ascii', 0, 5) !== 'LAUT1') return null;
         const t0 = Date.now();
         const ttf = parseTtf(zlib.inflateSync(raw.slice(12)));
+        bundledLatinTtf = ttf;
         if (ttf && log && typeof log.info === 'function') {
             log.info('bmw_font: loaded bundled vector Latin (' + ttf.numGlyphs + ' glyphs, ' + (Date.now() - t0) + 'ms)');
         }
@@ -1199,12 +1216,13 @@ function getDynamicHandle(familyName, pxSize) {
     const isSport = canonFam === 'sport';
     const isLight = canonFam === 'light';
     const isCjk = canonFam === 'cjk';
-    const ttf = isSport
+    const isMap = canonFam === 'map_medium' || canonFam === 'map_semibold';
+    const ttf = isMap ? loadBundledLatinTtf(null) : isSport
         ? loadSportVectorTtf()
         : (isCjk ? loadCjkVectorTtf(null) : (isLight ? (bmwTtfLg || bmwTtfRg) : bmwTtfRg));
     if (!ttf) return null;
 
-    const emb = isSport ? 0
+    const emb = isMap ? (canonFam === 'map_semibold' ? 0.009 : 0.004) : isSport ? 0
         : (canonFam === 'bold' ? 0.011
             : (canonFam === 'num' ? 0.008 : 0));
     const skewRatio = 0;
@@ -1238,6 +1256,11 @@ function ensureFontsHooked(fontsMod, log) {
     origResolveFn = fontsMod.resolveGlyph;
 
     fontsMod.get = function (name, size, text) {
+        if (name === 'map_medium' || name === 'map_semibold') {
+            const map = getDynamicHandle(name, size);
+            if (map) return map;
+            name = name === 'map_semibold' ? 'bold' : 'label';
+        }
         if (name !== 'cjk' && text && /[\u0400-\u04ff]/.test(text)) {
             return origGetFn.call(fontsMod, 'cyrillic', size, text);
         }
@@ -1279,6 +1302,12 @@ function ensureFontsHooked(fontsMod, log) {
                 return getOrRasterizeGlyph(bmwTtfRg, 'num', sz, 0.008, cp, 0, 1);
             }
             if (cp > 0x7e) {
+                const isMap = primaryFont._vec === 'map_medium' || primaryFont._vec === 'map_semibold';
+                const mapCt = isMap ? mapCjkTtf(log) : null;
+                if (mapCt && mapCt.cmapLookup(cp) !== 0) {
+                    return getOrRasterizeGlyph(mapCt, 'map_cjk_' + primaryFont._vec, sz,
+                        primaryFont._vec === 'map_semibold' ? 0.005 : 0.002, cp, 0, 1);
+                }
                 const ct = cjkForGlyph(cp, log);
                 if (ct && ct.cmapLookup(cp) !== 0) {
                     const cjkEmb = primaryFont._vec === 'bold' ? 0.005 : 0;

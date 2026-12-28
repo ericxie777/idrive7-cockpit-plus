@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Optional release tag (leave blank to auto-use v<version> from app.json)"
+        description: "Release tag (Eric fork: eric-vUPSTREAM-rREV; matches the encoded app version)"
         required: false
         default: ""
   push:
@@ -34,18 +34,33 @@ jobs:
 
       - name: Determine release version, tag & pinned upstream SHAs
         id: meta
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
         run: |
           VER=$(node -e "console.log(require('./apps/id7_cockpit_plus/app.json').version)")
           IDRIVE_SHA=$(node -e "console.log(require('./native/fullview-patch.js').UPSTREAM_PINS.idriveAppsCommit)")
-          INPUT_TAG="${{ github.event.inputs.tag }}"
+          BASE_VER="$VER"
+          EXPECTED_TAG="v${VER}"
+          if [[ "$GITHUB_REPOSITORY" == "ericxie777/idrive7-cockpit-plus" ]]; then
+            [[ "$VER" =~ ^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$ ]] || { echo "::error::Invalid MGU version"; exit 1; }
+            MAJOR="${BASH_REMATCH[1]}"; MINOR="${BASH_REMATCH[2]}"; ENCODED="${BASH_REMATCH[3]}"
+            PATCH=$((ENCODED / 100)); REV=$((ENCODED % 100))
+            (( REV >= 1 && REV <= 99 )) || { echo "::error::Eric revision must be 1–99"; exit 1; }
+            BASE_VER="${MAJOR}.${MINOR}.${PATCH}"
+            EXPECTED_TAG="eric-v${BASE_VER}-r${REV}"
+          fi
           if [ -n "$INPUT_TAG" ]; then
             TAG="$INPUT_TAG"
-          elif [[ "${{ github.ref }}" == refs/tags/* ]]; then
-            TAG="${{ github.ref_name }}"
+          elif [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TAG="$GITHUB_REF_NAME"
           else
-            TAG="v${VER}"
+            TAG="$EXPECTED_TAG"
+          fi
+          if [[ "$GITHUB_REPOSITORY" == "ericxie777/idrive7-cockpit-plus" ]]; then
+            [[ "$TAG" == "$EXPECTED_TAG" && "$GITHUB_REF" == "refs/tags/$TAG" ]] || { echo "::error::Expected encoded version tag $EXPECTED_TAG; dispatch using that exact tag"; exit 1; }
           fi
           echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "base_version=$BASE_VER" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "idrive_sha=$IDRIVE_SHA" >> "$GITHUB_OUTPUT"
           echo "Release version=$VER tag=$TAG repo=${{ github.repository }}"
@@ -130,22 +145,30 @@ jobs:
           shopt -s nullglob
           TAG="${{ steps.meta.outputs.tag }}"
           VER="${{ steps.meta.outputs.version }}"
+          BASE_VER="${{ steps.meta.outputs.base_version }}"
           ASSETS=(dist/*.tgz dist/*.png dist/mgu-store.json dist/catalog.json)
           CR_VER=$(node -e "console.log(require('./native/fullview-patch.js').UPSTREAM_PINS.clusterRenderVersion)")
           WOC_VER=$(node -e "console.log(require('./native/fullview-patch.js').UPSTREAM_PINS.wazeOnClusterVersion)")
           WOC_APP_VER=$(node -e "console.log(require('./native/fullview-patch.js').UPSTREAM_PINS.robertnWazeAppVersion)")
           CFV_VER=$(node -e "console.log(require('./tools/cockpit-fullview/component.json').version)")
-          NOTES="Cockpit+ v${VER} full open-source FullView 1632x720 suite for BMW iDrive 7 (cluster-render ${CR_VER} + waze-on-cluster ${WOC_VER} + robertn_waze_cluster ${WOC_APP_VER} + cockpit-fullview ${CFV_VER} + id7_cockpit_plus ${VER}). Zero paid components required."
-          if [[ -f "docs/releases/v${VER}.md" ]]; then
-            NOTES=$(printf '%s\n\n%s' "$(cat "docs/releases/v${VER}.md")" "$NOTES")
+          NOTES="Cockpit+ v${BASE_VER} full open-source FullView 1632x720 suite for BMW iDrive 7 (cluster-render ${CR_VER} + waze-on-cluster ${WOC_VER} + robertn_waze_cluster ${WOC_APP_VER} + cockpit-fullview ${CFV_VER} + id7_cockpit_plus ${VER}). Zero paid components required."
+          if [[ -f "docs/releases/v${BASE_VER}.md" ]]; then
+            NOTES=$(printf '%s\n\n%s' "$(cat "docs/releases/v${BASE_VER}.md")" "$NOTES")
+          fi
+          if [[ "$TAG" == eric-v* ]]; then
+            NOTES=$(printf 'Eric release: %s; upstream v%s; MGU Store app version: %s.\n\n%s' "$TAG" "$BASE_VER" "$VER" "$NOTES")
+            ERIC_NOTES=$(awk '/^<!-- eric-release-log:start -->$/{show=1;next} /^<!-- eric-release-log:end -->$/{show=0;next} show' README.md)
+            if [[ -n "$ERIC_NOTES" ]]; then
+              NOTES=$(printf '## Eric 个性化修改记录\n\n%s\n\n## 上游版本说明\n\n%s' "$ERIC_NOTES" "$NOTES")
+            fi
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${ASSETS[@]}" --clobber
-            if [[ -f "docs/releases/v${VER}.md" ]]; then
+            if [[ -f "docs/releases/v${BASE_VER}.md" || "$TAG" == eric-v* ]]; then
               gh release edit "$TAG" --notes "$NOTES"
             fi
           else
-            gh release create "$TAG" "${ASSETS[@]}" --title "Cockpit+ v${VER} (FullView Stack)" --notes "$NOTES"
+            gh release create "$TAG" "${ASSETS[@]}" --title "$(if [[ "$TAG" == eric-v* ]]; then echo "Eric Cockpit+ ${TAG#eric-} (FullView Stack)"; else echo "Cockpit+ v${VER} (FullView Stack)"; fi)" --notes "$NOTES"
           fi
 
       - name: Create or update floating catalog release for MGU Store

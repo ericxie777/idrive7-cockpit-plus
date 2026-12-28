@@ -1844,6 +1844,37 @@ int main() {
         }
     }
 
+    // Wide-map LHD Dashboard (2048x768), matching the newer CarPlay tile layout.
+    // Synthetic fixture deliberately omits user screenshots and route information.
+    {
+        const int fw=2048, fh=768;
+        std::vector<uint8_t> img((size_t)fw*fh*4,255);
+        fillRectBgra(img,fw,fh,0,0,fw,fh,55,105,150);
+        fillRectBgra(img,fw,fh,0,0,130,fh,220,210,190);
+        fillRectBgra(img,fw,fh,160,610,195,645,10,120,230);
+        fillRectBgra(img,fw,fh,167,615,181,637,255,255,255);
+        fillRectBgra(img,fw,fh,1406,10,2038,300,226,216,210);
+        fillRectBgra(img,fw,fh,1406,300,2038,379,202,198,198);
+        fillRectBgra(img,fw,fh,1406,390,2038,758,226,224,230);
+        auto check=[&](bool expected) {
+            auto card=detectGuidanceCard(img.data(),fw,fh,PixelFormat::BGRA32);
+            assert(card.valid && card.dashboard && card.side==1 && card.pct.x>=68);
+            LaneResult lr;
+            VisionConfig cfg;
+            bool ok=extractLaneCutout(img.data(),fw,fh,PixelFormat::BGRA32,cfg,&lr,card.side,&card);
+            assert(ok==expected);
+            if (expected) {
+                assert(lr.roiName=="laneDashboardWide" && lr.lanes.size()==4);
+                for (int j=0;j<3;j++) assert(lr.lanes[j].hi && lr.lanes[j].follows.size()==1 && lr.lanes[j].follows[0]=="STRAIGHT_ON");
+                assert(!lr.lanes[3].hi && lr.lanes[3].others.size()==1 && lr.lanes[3].others[0]=="RIGHT");
+            }
+        };
+        check(false);
+        for (int j=0;j<3;j++) drawUpArrowBgra(img,fw,fh,1650+j*48,316,0,0,0);
+        drawRightArrowBgra(img,fw,fh,1790,316,155,155,155);
+        check(true);
+    }
+
     std::printf("cockpit-cid-vision BGRA32 & Amap/Baidu LHD/RHD tests: ALL PASSED\n");
     return 0;
 }

@@ -12,7 +12,8 @@
  */
 
 const { withAlpha } = require('./kit/canvas');
-const { t: tr } = require('./kit/i18n');
+const { t: tr, getLanguage } = require('./kit/i18n');
+const { localizeNavDistanceUnit, localizeNavDistanceText } = require('./units');
 const {
     drawArrow,
     laneWindow,
@@ -432,7 +433,7 @@ const UOPTS = { font: 'bold', literal: true };
 const ROPTS = { font: 'bold', literal: true };
 const COPTS = { font: 'bold', align: 'center', literal: true };
 const OUTLINE = [2, 6, 12, 238];
-const ACCENT_BLUE = [56, 199, 255, 255];
+const LANE_UNDERLINE = [255, 255, 255, 255];
 const SOFT_BLUE = [158, 197, 235, 255];
 const EXIT_GREEN = [21, 128, 61, 255];
 const EXIT_BORDER = [220, 252, 231, 245];
@@ -456,18 +457,18 @@ function textOutline(cv, str, x, y, size, col, opts) {
     return cv.text(str, x, y, size, col, opts);
 }
 
-function measureExitBadge(cv, badge, fontSz) {
+function measureExitBadge(cv, badge, fontSz, family) {
     const sz = fontSz || 19;
-    return Math.max(32, Math.round(cv.textWidth(badge, sz, ROPTS) + 16));
+    return Math.max(32, Math.round(cv.textWidth(badge, sz, family ? { font: family, literal: true } : ROPTS) + 16));
 }
 
-function drawExitBadge(cv, badge, x, y, h, fontSz, textColor) {
+function drawExitBadge(cv, badge, x, y, h, fontSz, textColor, family) {
     const sz = fontSz || 19;
-    const bw = measureExitBadge(cv, badge, sz);
+    const bw = measureExitBadge(cv, badge, sz, family);
     cv.roundRect(x - 1, y - 1, bw + 2, h + 2, 7, OUTLINE);
     cv.roundRect(x, y, bw, h, 6, EXIT_GREEN);
     cv.strokeRoundRect(x + 1, y + 1, bw - 2, h - 2, 5, 1.5, EXIT_BORDER);
-    cv.text(badge, Math.round(x + bw / 2), Math.round(y + h - (h <= 24 ? 5 : 7)), sz, textColor || [248, 252, 250, 255], COPTS);
+    cv.text(badge, Math.round(x + bw / 2), Math.round(y + h - (h <= 24 ? 5 : 7)), sz, textColor || [248, 252, 250, 255], family ? { font: family, align: 'center', literal: true } : COPTS);
     return bw;
 }
 
@@ -685,11 +686,12 @@ function drawHudNav(cv, m, opts) {
 
     const midX = Math.round(cv.w / 2);
     const maxRoadW = cv.w - 12;
-    const unit = foldAscii(m.unit || '');
+    const rawUnit = foldAscii(m.unit || '');
+    const unit = localizeNavDistanceUnit(rawUnit);
     const rawDist = foldAscii(m.dist || '');
     const nL = m.lanes && m.lanes.lanes ? laneWindow(m.lanes).lanes.length : 0;
     const th = m.then || null;
-    const thGap = (th && isNum(th.gap)) ? gapText(th.gap, unit, m.uk) : '';
+    const thGap = (th && isNum(th.gap)) ? localizeNavDistanceText(gapText(th.gap, rawUnit, m.uk)) : '';
 
     const strip = Boolean(o.strip);
     if (strip) {
@@ -1014,7 +1016,7 @@ function drawHudLaneLayer(cv, row, opts) {
         drawGuidanceRows(cv, { lanes: row }, mid, col, dim, row.lanes.length,
             row.next, row.anim, 16, cv.h - 30);
     } else {
-        drawLaneRow(cv, row, mid, Math.round((cv.h - 6) / 2), col, dim, ACCENT_BLUE,
+        drawLaneRow(cv, row, mid, Math.round((cv.h - 6) / 2), col, dim, LANE_UNDERLINE,
             { maxW: cv.w - 12, cellMaxW: 42, h: Math.max(16, Math.min(38, cv.h - 14)), alpha: 1, underlineAlpha: 1 });
     }
 }
@@ -1028,7 +1030,7 @@ function drawGuidanceRows(cv, m, midX, col, dim, nL, nextRow, anim, topLaneCy, b
         // 1. Outgoing lower lane row swiftly fades & drops away over first 30% so promoted row never collides
         if (anim.droppedRow && t < 0.30) {
             const dFrac = t / 0.30;
-            drawLaneRow(cv, anim.droppedRow, midX, botLaneCy + 16 * dFrac, col, dim, ACCENT_BLUE, {
+            drawLaneRow(cv, anim.droppedRow, midX, botLaneCy + 16 * dFrac, col, dim, LANE_UNDERLINE, {
                 maxW: cv.w - 16,
                 cellMaxW: 38,
                 h: 44,
@@ -1041,7 +1043,7 @@ function drawGuidanceRows(cv, m, midX, col, dim, nL, nextRow, anim, topLaneCy, b
         // 2. If a brand-new upper tier is queued behind the promoted row, fade & tuck it in smoothly
         if (nextRow && t > 0.44) {
             const nFrac = Math.min(1, (t - 0.44) / 0.52);
-            drawLaneRow(cv, nextRow, midX, topLaneCy - 8 * (1 - nFrac), col, dim, ACCENT_BLUE, {
+            drawLaneRow(cv, nextRow, midX, topLaneCy - 8 * (1 - nFrac), col, dim, LANE_UNDERLINE, {
                 maxW: 204,
                 cellMaxW: 30,
                 h: 28,
@@ -1056,7 +1058,7 @@ function drawGuidanceRows(cv, m, midX, col, dim, nL, nextRow, anim, topLaneCy, b
         const tgtCy = nextRow ? botLaneCy : (cv.h - 38);
         const tgtH = nextRow ? 44 : LANE_H;
         const tgtCellW = nextRow ? 38 : LANE_W;
-        drawLaneRow(cv, m.lanes, midX, topLaneCy + (tgtCy - topLaneCy) * ease, col, dim, ACCENT_BLUE, {
+        drawLaneRow(cv, m.lanes, midX, topLaneCy + (tgtCy - topLaneCy) * ease, col, dim, LANE_UNDERLINE, {
             maxW: 204 + ((cv.w - 16) - 204) * ease,
             cellMaxW: 30 + (tgtCellW - 30) * ease,
             h: 28 + (tgtH - 28) * ease,
@@ -1066,7 +1068,7 @@ function drawGuidanceRows(cv, m, midX, col, dim, nL, nextRow, anim, topLaneCy, b
         });
     } else if (nextRow) {
         // Two-level stacked BMW lane guidance: compact dimmer upper row tucked behind larger primary lower row
-        drawLaneRow(cv, nextRow, midX, topLaneCy, col, dim, ACCENT_BLUE, {
+        drawLaneRow(cv, nextRow, midX, topLaneCy, col, dim, LANE_UNDERLINE, {
             maxW: 204,
             cellMaxW: 30,
             h: 28,
@@ -1075,7 +1077,7 @@ function drawGuidanceRows(cv, m, midX, col, dim, nL, nextRow, anim, topLaneCy, b
             isBack: true,
             underlineAlpha: 0,
         });
-        const botW = drawLaneRow(cv, m.lanes, midX, botLaneCy, col, dim, ACCENT_BLUE, {
+        const botW = drawLaneRow(cv, m.lanes, midX, botLaneCy, col, dim, LANE_UNDERLINE, {
             maxW: cv.w - 16,
             cellMaxW: 38,
             h: 44,
@@ -1091,7 +1093,7 @@ function drawGuidanceRows(cv, m, midX, col, dim, nL, nextRow, anim, topLaneCy, b
     } else {
         const lw = laneW(nL, cv.w - 16);
         const lx = Math.round((cv.w - nL * lw) / 2);
-        drawLanes(cv, m.lanes, lx, botLaneCy, lw, col, dim, ACCENT_BLUE);
+        drawLanes(cv, m.lanes, lx, botLaneCy, lw, col, dim, LANE_UNDERLINE);
     }
 }
 
@@ -1105,7 +1107,7 @@ function hudNavKey(m) {
     const T = m.then
         ? [m.then.kind, m.then.dir, m.then.geom, m.then.exit, m.then.exitAngle, m.then.side, m.then.flag, m.then.stop, gapText(m.then.gap, m.unit, m.uk)].join('/')
         : '';
-    return [m.kind, m.dir, m.geom, m.exit, m.exitAngle, m.side, m.flag, m.stop, m.dist, m.unit, m.exitBadge, shieldsKey(m), m.road, L, T].join('|');
+    return [m.kind, m.dir, m.geom, m.exit, m.exitAngle, m.side, m.flag, m.stop, m.dist, m.unit, m.exitBadge, shieldsKey(m), m.road, L, T, getLanguage()].join('|');
 }
 
 module.exports = {

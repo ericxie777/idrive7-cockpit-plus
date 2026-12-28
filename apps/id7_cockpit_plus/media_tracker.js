@@ -471,13 +471,13 @@ function computeTitleMarquee(cv, title, maxW, sizes, minSize, elapsedMs) {
 
     for (let i = 0; i < szList.length; i++) {
         const sz = szList[i];
-        const w = cv.textWidth(clean, sz, BOLD_OPTS);
+        const w = cv.textWidth(clean, sz, { font: 'map_semibold', literal: true });
         if (w <= maxW) {
             return { text: clean, size: sz, scrolling: false, offsetPx: 0, overflow: 0, textW: w };
         }
     }
 
-    const textW = cv.textWidth(clean, minSz, BOLD_OPTS);
+    const textW = cv.textWidth(clean, minSz, { font: 'map_semibold', literal: true });
     const overflow = Math.max(0, Math.ceil(textW - maxW));
     if (overflow <= 2) {
         return { text: clean, size: minSz, scrolling: false, offsetPx: 0, overflow: 0, textW };

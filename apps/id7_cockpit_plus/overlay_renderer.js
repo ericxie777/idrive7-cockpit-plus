@@ -31,7 +31,7 @@ const fontsMod = require('./kit/fonts');
 const { t: tr, getLanguage } = require('./kit/i18n');
 const { installStockBmwFonts, getFontSource } = require('./bmw_font');
 const {
-    formatTemp, formatSpeed, formatEvEff, formatFuelEff, formatPress, formatPowerKw,
+    formatTemp, formatSpeed, formatEvEff, formatFuelEff, formatPress, formatPowerKw, localizeNavDistanceUnit,
 } = require('./units');
 const {
     NW: HUD_NAV_W, NH: HUD_NAV_H, ROAD_W: HUD_ROAD_W, ROAD_H: HUD_ROAD_H,
@@ -612,7 +612,10 @@ function paintNaturalGlassPlate(cv, radius, opts) {
         }
     }
 
-    cv.strokeRoundRect(bx + inset, by + inset, w, h, r, rimWidth, rimCol);
+    // Keep the explicit outline-only setting available. Filled plates have no rim.
+    if (style === 'outline_only') {
+        cv.strokeRoundRect(bx + inset, by + inset, w, h, r, rimWidth, rimCol);
+    }
 }
 
 function fillSlantBar(cv, x0, y, w, h, fillW, col) {
@@ -1208,6 +1211,7 @@ class OverlayRenderer {
         this.crTexts = false;
         this._speedGpu = null;
         this._lastSpeedCtx = null;
+        this._panelSpeedDisplay = null;
         this.hostingState = '';
         this.hostingReason = '';
         this.mapHostedInto = '';
@@ -1675,7 +1679,7 @@ class OverlayRenderer {
                 this.cr.set(g.effectRef, { visible: false });
             }
             g.cv.clear(COL.clear);
-            drawTextBoldShadow(g.cv, titleInfo.text, 4, 42, titleInfo.size, COL.white, { font: 'bold', align: 'left' });
+            drawTextBoldShadow(g.cv, titleInfo.text, 4, 42, titleInfo.size, COL.white, { font: 'map_semibold', align: 'left' });
             const nowBuf = Buffer.from(g.cv.d.buffer, g.cv.d.byteOffset, g.cv.d.length);
             const subRect = { x: 0, y: 0, w: activeW, h: MARQUEE_ASSET_H };
             const packed = packRect(nowBuf, MARQUEE_ASSET_W, subRect, this);
@@ -2494,7 +2498,9 @@ class OverlayRenderer {
                 const spRect = resolveWidgetRect(layoutState, 'speed', spCustom ? SPEED_BASE : spScaledBase, cx + spNx, cy + spNy, {
                     minX: 140, maxX: 1780 - spScaledBase.w, minY: 40, maxY: 580 - spScaledBase.h,
                 });
-                const spdFmt = formatSpeed(t.speedKmh, units, s.speedDisplayOffset);
+                const spdFmt = showClusterSpeed
+                    ? this._formatPanelSpeed(t.speedKmh, units, s.speedDisplayOffset, now)
+                    : formatSpeed(t.speedKmh, units, s.speedDisplayOffset);
                 const spCfg = layoutState.widgets.speed || SPEED_BASE;
                 const showSpdUnit = spCfg.showUnit !== false;
                 const effFontSz = spCustom ? (spCfg.fontSize || 84) : clamp(Math.round((spCfg.fontSize || 84) * speedScale), 48, 112);
@@ -2545,6 +2551,7 @@ class OverlayRenderer {
                         speedFontStyle,
                         gpuTextOn,
                         valStr: spdFmt.value,
+                        unit: spdFmt.unit,
                     };
                 }
             }
@@ -2552,6 +2559,7 @@ class OverlayRenderer {
                 this._setVisible('speed', false);
                 this._setSpeedGpuVisible(false);
                 if (this._lastSpeedCtx) this._lastSpeedCtx.show = false;
+                this._panelSpeedDisplay = null;
             }
             this.lastSummary.speedGpuText = Boolean(this._speedGpu && this._speedGpu.visible);
 
@@ -2983,6 +2991,7 @@ class OverlayRenderer {
             PANEL_ALL_LAYERS.forEach((n) => this._setVisible(n, false));
             this._setSpeedGpuVisible(false);
             if (this._lastSpeedCtx) this._lastSpeedCtx.show = false;
+            this._panelSpeedDisplay = null;
         }
         this.lastSummary.speedGpuText = Boolean(this._speedGpu && this._speedGpu.visible);
         this.lastSummary.uploadKB = Math.round(this.bytesSent / 1024);
@@ -3674,7 +3683,7 @@ class OverlayRenderer {
     _drawMarqueeTitle(cv, tInfo, centerX, baselineY, maxW) {
         if (!tInfo || !tInfo.text) return;
         if (!tInfo.scrolling) {
-            drawTextBoldShadow(cv, tInfo.text, centerX, baselineY, tInfo.size, COL.white, { font: 'bold', align: 'center' });
+            drawTextBoldShadow(cv, tInfo.text, centerX, baselineY, tInfo.size, COL.white, { font: 'map_semibold', align: 'center' });
             return;
         }
         const stripW = maxW + 8;
@@ -3685,7 +3694,7 @@ class OverlayRenderer {
         const strip = this._marqueeCv;
         strip.clear(COL.clear);
         const stripBaseY = 42;
-        drawTextBoldShadow(strip, tInfo.text, 4 - tInfo.offsetPx, stripBaseY, tInfo.size, COL.white, { font: 'bold', align: 'left' });
+        drawTextBoldShadow(strip, tInfo.text, 4 - tInfo.offsetPx, stripBaseY, tInfo.size, COL.white, { font: 'map_semibold', align: 'left' });
 
         // Soft 14px horizontal alpha fade on clipped edges
         const fadeW = 14;
@@ -3807,8 +3816,8 @@ class OverlayRenderer {
         if (!hasMedia) {
             this._mediaTitleBg = null;
             this._mediaFooterBg = null;
-            drawMediaTxt(cv, tr('No Media Playing'), fgCx, 338, 30, COL.mediaSub, { font: 'bold', align: 'center' });
-            drawMediaTxt(cv, tr('Press BC for Trip Info'), fgCx, 376, 21, COL.tagGray, { font: 'label', align: 'center' });
+            drawMediaTxt(cv, tr('No Media Playing'), fgCx, 338, 30, COL.mediaSub, { font: 'map_semibold', align: 'center' });
+            drawMediaTxt(cv, tr('Press BC for Trip Info'), fgCx, 376, 21, COL.tagGray, { font: 'map_medium', align: 'center' });
             return;
         }
 
@@ -3842,14 +3851,14 @@ class OverlayRenderer {
 
         const subRaw = media.artist || media.source || '';
         if (subRaw) {
-            const aFit = fitTextLine(cv, subRaw, showAlbum ? 384 : 388, showAlbum ? [25, 23, 21] : [30, 27, 24], 'label');
-            drawMediaTxt(cv, aFit.text, fgCx, showAlbum ? 350 : 366, aFit.size, '#dde3ec', { font: 'label', align: 'center' });
+            const aFit = fitTextLine(cv, subRaw, showAlbum ? 384 : 388, showAlbum ? [25, 23, 21] : [30, 27, 24], 'map_medium');
+            drawMediaTxt(cv, aFit.text, fgCx, showAlbum ? 350 : 366, aFit.size, '#dde3ec', { font: 'map_medium', align: 'center' });
         }
 
         if (showAlbum) {
-            const alFit = fitTextLine(cv, media.album, 376, [21, 19, 18], 'label');
+            const alFit = fitTextLine(cv, media.album, 376, [21, 19, 18], 'map_medium');
             if (alFit.text) {
-                drawMediaTxt(cv, alFit.text, fgCx, 380, alFit.size, '#a6b9cf', { font: 'label', align: 'center' });
+                drawMediaTxt(cv, alFit.text, fgCx, 380, alFit.size, '#a6b9cf', { font: 'map_medium', align: 'center' });
             }
         }
 
@@ -3892,14 +3901,14 @@ class OverlayRenderer {
             const fillW = Math.max(fbg.barH + 2, Math.round(fbg.barW * frac));
             const rem = typeof media.remainSec === 'number' ? Math.max(0, media.remainSec) : Math.max(0, media.totalSec - media.elapsedSec);
             const remLabel = media.playing === false ? (tr('PAUSED') + '  -' + formatDuration(rem)) : ('-' + formatDuration(rem));
-            drawMediaTxt(cv, remLabel, fbg.barX1, 412, fbg.showAlbum ? 20 : 21, media.playing === false ? COL.amber : '#e4eaf2', { font: 'label', align: 'right' });
+            drawMediaTxt(cv, remLabel, fbg.barX1, 412, fbg.showAlbum ? 20 : 21, media.playing === false ? COL.amber : '#e4eaf2', { font: 'map_medium', align: 'right' });
 
             const playBarRgba = fbg.isIce ? [255, 118, 28, 255] : [69, 214, 255, 255];
             fillSlantBar(cv, fbg.barX0, fbg.barY, fbg.barW, fbg.barH, fbg.barW, COL.progTrack);
             fillSlantBar(cv, fbg.barX0, fbg.barY, fbg.barW, fbg.barH, fillW, media.playing === false ? [255, 179, 71, 255] : playBarRgba);
         } else {
             const liveTag = media.playing === false ? tr('PAUSED') : (media.source || tr('LIVE AUDIO'));
-            drawMediaTxt(cv, liveTag, fbg.barX1, 416, 20, media.playing === false ? COL.amber : COL.mediaTime, { font: 'label', align: 'right' });
+            drawMediaTxt(cv, liveTag, fbg.barX1, 416, 20, media.playing === false ? COL.amber : COL.mediaTime, { font: 'map_medium', align: 'right' });
         }
     }
 
@@ -5193,12 +5202,55 @@ class OverlayRenderer {
         return true;
     }
 
-    renderSpeedFast(speedKmh, units, settingsObj) {
+    // Eric: only the re-drawn cluster speed uses this display stabilizer.
+    // Both regular and event-driven draws share state; raw telemetry stays untouched.
+    _formatPanelSpeed(speedKmh, units, offset, nowMs) {
+        const now = typeof nowMs === 'number' && isFinite(nowMs) ? nowMs : Date.now();
+        const raw = formatSpeed(speedKmh, units, offset);
+        const key = raw.unit + '|' + String(offset);
+        const prior = this._panelSpeedDisplay;
+        const reset = () => {
+            this._panelSpeedDisplay = {
+                key, sampleAt: now, filtered: speedKmh, shownAt: now,
+                shown: raw.value, candidate: raw.value, candidateAt: now,
+            };
+            return raw;
+        };
+        // Never delay zero, invalid data, resumed visibility, unit/offset changes,
+        // or any difference of two or more displayed units.
+        if (!prior || prior.key !== key || now < prior.sampleAt || now - prior.sampleAt > 1000 ||
+            raw.value === '--' || raw.value === '0' || prior.shown === '--' || prior.shown === '0' ||
+            typeof prior.filtered !== 'number' || !isFinite(prior.filtered) ||
+            Math.abs(Number(raw.value) - Number(prior.shown)) >= 2) return reset();
+
+        const dt = now - prior.sampleAt;
+        prior.filtered += (speedKmh - prior.filtered) * (1 - Math.exp(-dt / 150));
+        prior.sampleAt = now;
+        if (prior.candidate !== raw.value) {
+            prior.candidate = raw.value;
+            prior.candidateAt = now;
+        }
+        const stableMs = now - prior.candidateAt;
+        const smooth = formatSpeed(prior.filtered, units, offset);
+        // Neighboring digits need a stable candidate. A persistent change is
+        // accepted even if it lies exactly on a rounding boundary.
+        if (raw.value !== prior.shown && now - prior.shownAt >= 200 &&
+            ((stableMs >= 100 && smooth.value === raw.value) || stableMs >= 200)) {
+            prior.shown = raw.value;
+            prior.shownAt = now;
+        }
+        return { value: prior.shown, unit: raw.unit };
+    }
+
+    renderSpeedFast(speedKmh, units, settingsObj, nowMs) {
         const ctx = this._lastSpeedCtx;
         if (!ctx || !ctx.show || !this.lastSummary || !this.lastSummary.panelAllowed) return false;
         const s = settingsObj || {};
         if (s.enabled === false) return false;
-        const spdFmt = formatSpeed(speedKmh, units, s.speedDisplayOffset);
+        // Unit labels and geometry are updated by the full render.
+        const raw = formatSpeed(speedKmh, units, s.speedDisplayOffset);
+        if (raw.unit !== ctx.unit) return false;
+        const spdFmt = this._formatPanelSpeed(speedKmh, units, s.speedDisplayOffset, nowMs);
         if (spdFmt.value === ctx.valStr) return false;
         ctx.valStr = spdFmt.value;
 
@@ -5271,31 +5323,32 @@ class OverlayRenderer {
         const badge = guide.exitBadge ? String(guide.exitBadge).trim() : '';
         const badgeFont = Math.max(12, Math.round(16 * sc));
         const badgeH = Math.max(20, Math.round(26 * sc));
-        const bw = badge ? measureExitBadge(cv, badge, badgeFont) : 0;
+        const bw = badge ? measureExitBadge(cv, badge, badgeFont, 'map_semibold') : 0;
         const badgeGap = bw ? Math.max(6, Math.round(10 * sc)) : 0;
 
         const distStr = guide.dist ? String(guide.dist) : '--';
-        const unitStr = guide.unit ? String(guide.unit) : '';
-        const unitFont = Math.max(14, Math.round(20 * sc));
-        const unitW = unitStr ? cv.textWidth(unitStr, unitFont, { font: 'bold' }) : 0;
+        const unitStr = localizeNavDistanceUnit(guide.unit);
         const unitGap = Math.max(4, Math.round(6 * sc));
-        const unitReserve = unitStr ? (unitW + unitGap) : 0;
-
         const distSizes = [36, 30, 26, 22].map((v) => Math.max(15, Math.round(v * sc)));
         const roadSizes = [22, 19, 17, 15].map((v) => Math.max(12, Math.round(v * sc)));
         const maxFullTextW = Math.max(60, cv.w - padX * 2 - arrowSlotW - innerGap);
-        const maxDistW = Math.max(40, maxFullTextW - (bw + badgeGap) - unitReserve);
-        const dFit = fitTextLine(cv, distStr, maxDistW, distSizes, 'bold');
+        const maxDistBlockW = Math.max(40, maxFullTextW - bw - badgeGap);
 
         const fallbackRoad = guide.kind === 'destination'
             ? tr('Destination')
             : ((guide.kind === 'turn' && guide.dir === 'STRAIGHT_ON') ? tr('Continue straight') : tr('Ahead'));
         const roadRaw = (guide.road && String(guide.road).trim()) ? String(guide.road).trim() : fallbackRoad;
-        const rFit = fitTextLine(cv, roadRaw, maxFullTextW, roadSizes, 'bold');
+        const rFit = fitTextLine(cv, roadRaw, maxFullTextW, roadSizes, 'map_semibold');
+        // The unit follows the road line's fitted size; distance uses its own existing size ladder.
+        const unitFont = rFit.size;
+        const unitW = unitStr ? cv.textWidth(unitStr, unitFont, { font: 'map_semibold', literal: true }) : 0;
+        const unitReserve = unitStr ? unitW + unitGap : 0;
+        const maxDistW = Math.max(8, maxDistBlockW - unitReserve);
+        const dFit = fitTextLine(cv, distStr, maxDistW, distSizes, 'map_semibold');
 
-        const dwEst = cv.textWidth(dFit.text, dFit.size, { font: 'bold' });
+        const dwEst = cv.textWidth(dFit.text, dFit.size, { font: 'map_semibold' });
         const topRowW = dwEst + unitReserve + bw + badgeGap;
-        const roadW = cv.textWidth(rFit.text, rFit.size, { font: 'bold' });
+        const roadW = cv.textWidth(rFit.text, rFit.size, { font: 'map_semibold' });
         const contentTextW = Math.max(topRowW, roadW);
 
         const boxW = alignMode === 'auto_fit'
@@ -5318,7 +5371,7 @@ class OverlayRenderer {
         const rxBase = boxX + padX + arrowSlotW + innerGap;
         const rightEdge = boxX + boxW - padX;
         if (badge) {
-            drawExitBadge(cv, badge, rightEdge - bw, Math.max(6, Math.round(14 * sc)), badgeH, badgeFont, '#ffffff');
+            drawExitBadge(cv, badge, rightEdge - bw, Math.max(6, Math.round(14 * sc)), badgeH, badgeFont, '#ffffff', 'map_semibold');
         }
 
         const distY = Math.round(cv.h * 0.46);
@@ -5330,23 +5383,23 @@ class OverlayRenderer {
             const distBlockW = dwEst + unitReserve;
             const distStartX = clamp(
                 Math.round((rxBase + availEnd) / 2 - distBlockW / 2) + txtOff,
-                Math.max(4, boxX + 6),
+                Math.max(4, rxBase),
                 Math.max(4, availEnd - distBlockW)
             );
-            const dw = drawTxt(cv, dFit.text, distStartX, distY, dFit.size, '#ffffff', { font: 'bold', align: 'left' });
+            const dw = drawTxt(cv, dFit.text, distStartX, distY, dFit.size, '#ffffff', { font: 'map_semibold', align: 'left' });
             if (unitStr) {
-                drawTxt(cv, unitStr, distStartX + dw + unitGap, distY - Math.max(1, Math.round(2 * sc)), unitFont, '#ffffff', { font: 'bold', align: 'left' });
+                drawTxt(cv, unitStr, distStartX + dw + unitGap, distY, unitFont, '#ffffff', { font: 'map_semibold', align: 'left' });
             }
             const halfRoad = Math.round(roadW / 2);
             const roadCx = clamp(zoneMid, Math.max(4, rxBase - 16) + halfRoad, Math.max(Math.max(4, rxBase - 16) + halfRoad, rightEdge - halfRoad));
-            drawTxt(cv, rFit.text, roadCx, roadY, rFit.size, '#ffffff', { font: 'bold', align: 'center' });
+            drawTxt(cv, rFit.text, roadCx, roadY, rFit.size, '#ffffff', { font: 'map_semibold', align: 'center' });
         } else {
-            const rx = clamp(rxBase + txtOff, Math.max(4, boxX + arrowSlotW + 2), Math.max(Math.max(4, boxX + arrowSlotW + 2), rightEdge - 48));
-            const dw = drawTxt(cv, dFit.text, rx, distY, dFit.size, '#ffffff', { font: 'bold', align: 'left' });
+            const rx = clamp(rxBase + txtOff, Math.max(4, rxBase), Math.max(Math.max(4, rxBase), rightEdge - topRowW));
+            const dw = drawTxt(cv, dFit.text, rx, distY, dFit.size, '#ffffff', { font: 'map_semibold', align: 'left' });
             if (unitStr) {
-                drawTxt(cv, unitStr, rx + dw + unitGap, distY - Math.max(1, Math.round(2 * sc)), unitFont, '#ffffff', { font: 'bold', align: 'left' });
+                drawTxt(cv, unitStr, rx + dw + unitGap, distY, unitFont, '#ffffff', { font: 'map_semibold', align: 'left' });
             }
-            drawTxt(cv, rFit.text, rx, roadY, rFit.size, '#ffffff', { font: 'bold', align: 'left' });
+            drawTxt(cv, rFit.text, rx, roadY, rFit.size, '#ffffff', { font: 'map_semibold', align: 'left' });
         }
         return true;
     }
@@ -5377,7 +5430,7 @@ class OverlayRenderer {
             if (mins >= 60) {
                 const h = Math.floor(mins / 60);
                 const m = mins % 60;
-                parts.push(isZh ? (h + hourWord + (m > 0 ? (m + '\u5206') : '')) : (h + 'h' + (m > 0 ? (' ' + m + 'm') : '')));
+                parts.push(isZh ? (h + hourWord + (m > 0 ? (m + minLongWord) : '')) : (h + 'h' + (m > 0 ? (' ' + m + 'm') : '')));
             } else {
                 parts.push(isZh ? (mins + minLongWord) : (mins + ' min'));
             }
@@ -5385,12 +5438,12 @@ class OverlayRenderer {
         if (typeof eta.remainMeters === 'number' && isFinite(eta.remainMeters) && eta.remainMeters > 0) {
             if (units && units.distUnit === 'mi') {
                 const mi = eta.remainMeters / 1609.344;
-                parts.push((mi >= 10 ? mi.toFixed(0) : mi.toFixed(1)) + ' mi');
+                parts.push((mi >= 10 ? mi.toFixed(0) : mi.toFixed(1)) + ' ' + localizeNavDistanceUnit('mi', lang));
             } else if (eta.remainMeters >= 1000) {
                 const km = eta.remainMeters / 1000;
-                parts.push((km >= 10 ? km.toFixed(0) : km.toFixed(1)) + ' km');
+                parts.push((km >= 10 ? km.toFixed(0) : km.toFixed(1)) + ' ' + localizeNavDistanceUnit('km', lang));
             } else {
-                parts.push(Math.round(eta.remainMeters) + ' m');
+                parts.push(Math.round(eta.remainMeters) + ' ' + localizeNavDistanceUnit('m', lang));
             }
         }
         const tailStr = parts.length ? ((etaPrefix ? '  ·  ' : '') + parts.join('  ·  ')) : '';
@@ -5398,16 +5451,16 @@ class OverlayRenderer {
         if (!rawFull) return false;
 
         const etaSizes = [22, 20, 18, 16].map((v) => Math.max(12, Math.round(v * sc)));
-        const fit = fitTextLine(cv, rawFull, Math.max(80, cv.w - Math.round(28 * sc)), etaSizes, 'bold');
+        const fit = fitTextLine(cv, rawFull, Math.max(80, cv.w - Math.round(28 * sc)), etaSizes, 'map_semibold');
         const baseY = Math.round(cv.h / 2 + fit.size * 0.35);
         if (etaPrefix && fit.text.indexOf(etaPrefix) === 0) {
-            const fullW = cv.textWidth(fit.text, fit.size, { font: 'bold' });
+            const fullW = cv.textWidth(fit.text, fit.size, { font: 'map_semibold' });
             const startX = Math.max(10, Math.round((cv.w - fullW) / 2));
-            const pw = drawTxt(cv, etaPrefix, startX, baseY, fit.size, '#ffffff', { font: 'bold', align: 'left' });
+            const pw = drawTxt(cv, etaPrefix, startX, baseY, fit.size, '#ffffff', { font: 'map_semibold', align: 'left' });
             const rem = fit.text.slice(etaPrefix.length);
-            if (rem) drawTxt(cv, rem, startX + pw, baseY, fit.size, '#ffffff', { font: 'bold', align: 'left' });
+            if (rem) drawTxt(cv, rem, startX + pw, baseY, fit.size, '#ffffff', { font: 'map_semibold', align: 'left' });
         } else {
-            drawTxt(cv, fit.text, Math.round(cv.w / 2), baseY, fit.size, '#ffffff', { font: 'bold', align: 'center' });
+            drawTxt(cv, fit.text, Math.round(cv.w / 2), baseY, fit.size, '#ffffff', { font: 'map_semibold', align: 'center' });
         }
         return true;
     }
@@ -5429,6 +5482,7 @@ class OverlayRenderer {
         this.crTexts = false;
         this._speedGpu = null;
         this._lastSpeedCtx = null;
+        this._panelSpeedDisplay = null;
         this._marqueeGpu = null;
         this._marqueeGpuFailed = false;
         this.mediaMarqueeGpuActive = false;
@@ -5505,7 +5559,6 @@ class OverlayRenderer {
             const px = Math.floor((dw - pillW) / 2);
             const py = Math.floor((dh - pillH) / 2);
             const r = Math.min(12, Math.floor(pillH / 2));
-            cv.roundRect(px, py, pillW, pillH, r, [255, 255, 255, 42]);
             cv.roundRect(px + 1, py + 1, pillW - 2, pillH - 2, Math.max(2, r - 1), [8, 12, 22, 188]);
         }
 
@@ -5566,7 +5619,7 @@ class OverlayRenderer {
             }
         }
 
-        // HUD mode: subtle BMW-style vertical lane separators '|' + crisp cyan underline beneath active arrow(s)
+        // HUD mode: subtle BMW-style vertical lane separators '|' + crisp white underline beneath active arrow(s)
         if (mode === 'hud') {
             const spans = [];
             let s0 = -1, gap = 0;
@@ -5602,7 +5655,7 @@ class OverlayRenderer {
                     if (totSum > 0 && (hiSum / totSum >= 0.35)) {
                         const ux = ox + spans[i].x0;
                         const uw = Math.max(10, spans[i].x1 - spans[i].x0 + 1);
-                        cv.roundRect(ux, ulY, uw, 3, 1, [56, 199, 255, 235]);
+                        cv.roundRect(ux, ulY, uw, 3, 1, [255, 255, 255, 235]);
                     }
                 }
             }

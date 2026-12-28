@@ -242,6 +242,23 @@ function formatPress(bar, signed, units) {
     return { value: prefix + psi, unit: 'psi', text: prefix + psi + ' psi' };
 }
 
+// Display-only navigation labels. Keep original unit codes for all math,
+// route thresholds and imperial/metric selection.
+function localizeNavDistanceUnit(unit, lang) {
+    const raw = unit == null ? '' : String(unit);
+    const locale = lang || getLanguage();
+    if (locale !== 'zh-CN' && locale !== 'zh-TW') return raw;
+    const labels = locale === 'zh-TW'
+        ? { m: '公尺', km: '公里', mi: '英里', yd: '碼', ft: '英尺' }
+        : { m: '米', km: '公里', mi: '英里', yd: '码', ft: '英尺' };
+    return Object.prototype.hasOwnProperty.call(labels, raw) ? labels[raw] : raw;
+}
+
+function localizeNavDistanceText(text, lang) {
+    return String(text == null ? '' : text).replace(/(\s+)(km|m|mi|yd|ft)$/, (all, space, unit) =>
+        space + localizeNavDistanceUnit(unit, lang));
+}
+
 function formatSpeed(kmh, units, offsetOpt) {
     const u = (units && units.speedUnit === 'kmh') ? 'km/h' : 'mph';
     if (typeof kmh !== 'number' || !isFinite(kmh)) return { value: '--', unit: u };
@@ -284,5 +301,7 @@ module.exports = {
     formatFuelEff,
     formatPress,
     formatSpeed,
+    localizeNavDistanceUnit,
+    localizeNavDistanceText,
     formatPowerKw,
 };
