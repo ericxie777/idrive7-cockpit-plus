@@ -143,12 +143,12 @@ const pages = {
     diagnostics: 'record exportLogs stopExport read details alerts',
     sensors: 'sensorPower sensorTemps sensorChassis sensorAux sensorNav read',
     cluster: 'clusterSpeedOverlay speedFontStyle speedScale speedPlate speedDisplayOffset ' +
-        'widgetMedia mediaBackdrop mediaShowAlbum widgetTrip tripArcTheme widgetTpms ' +
+        'widgetMedia mediaBackdrop mediaPlate mediaShowAlbum widgetTrip tripArcTheme widgetTpms ' +
         'gearDisplay brakeIndicator cabinTempDisplay hvSocGauge iceChargeBar cornerLeftDisplay cornerRightDisplay ' +
         'belowSpeedLine1 belowSpeedLine2 belowSpeedPlate',
     nav: 'mapHostMode nativeMapZoom mapBezelFeather mapBezelFeatherCustomPx clusterPauseInSport ' +
-        'clusterTurnCard turnCardTriggerM turnCardAlign turnCardScale turnCardPlate ' +
-        'clusterEtaPill etaPillScale etaPillPlate cidJunctionCluster amapLaneOutput clusterCidLaneScale callsHudOnly',
+        'clusterTurnCard turnCardTriggerM turnCardScale turnCardPlate ' +
+        'clusterEtaPill etaPillScale etaPillPlate cidJunctionCluster amapLaneOutput callsHudOnly',
     hud: 'scene hudNavMode hudLayoutProfile hudCalib hudShowRoad hudShowTurn hudJunctionMode hudJunctionTriggerM ' +
         'hudShowLanes hudHeadway hudShowVitals hudLine1 hudLine2 hudLine3 hudPauseInSport',
     hudCalib: 'calibBox calibDemo calibPhoneQr',
@@ -1262,14 +1262,14 @@ function draw(cv, s, data, page, view, rows, index, count, scene, stopped, cfg, 
     }
 
     // Non-interfering crisp vector lane row (separated straight stem & angled turn branch)
-    function lanes(x, y, n, sc) {
+    function lanes(x, y, n, sc, underline) {
         const k = sc || 1;
         const step = 30 * k;
         for (let i = 0; i < n; i++) {
             const u = x + (i - (n - 1) / 2) * step;
             const hi = i >= n - 2;
             const c = hi ? ink : '#6b829c';
-            if (i < n - 1) {
+            if (underline !== false && i < n - 1) {
                 const dx = u + step / 2;
                 cv.line(dx, y - 10 * k, dx, y - 4 * k, 1.5, '#465d75');
                 cv.line(dx, y + 1 * k, dx, y + 7 * k, 1.5, '#465d75');
@@ -1285,7 +1285,7 @@ function draw(cv, s, data, page, view, rows, index, count, scene, stopped, cfg, 
                 cv.line(u, y + 10 * k, u, y - 9 * k, 2.8 * k, c);
                 cv.polyline([[u - 5 * k, y - 3.5 * k], [u, y - 10 * k], [u + 5 * k, y - 3.5 * k]], 2.5 * k, c);
             }
-            if (hi) cv.fillRect(u - 9 * k, y + 13 * k, 18 * k, 2.8 * k, aqua);
+            if (hi && underline !== false) cv.fillRect(u - 9 * k, y + 13 * k, 18 * k, 2.8 * k, underline || aqua);
         }
     }
 
@@ -1442,20 +1442,23 @@ function draw(cv, s, data, page, view, rows, index, count, scene, stopped, cfg, 
             text(s.mediaShowAlbum ? 'ALBUM' : 'MEDIA', rx, ry + 38, 16, muted, 'center');
         }
 
-        // Top-center Turn Card
-        if (s.clusterTurnCard || selected.indexOf('turn_card') === 0) {
-            badge('turn_card', cx + (s.turnCardNudgeX || 0) * 0.28, by + 32 + (s.turnCardNudgeY || 0) * 0.30, 164 * scale('turnCardScale'), 42, (x, y) => {
-                turn(x - 58, y, 0.72, aqua);
-                text('350 m', x + 10 + (s.turnCardTextOffsetX || 0) * 0.25, y + 8, 22, ink, 'center');
+        // Top-center main card and attached transient lane sub-card (sample only).
+        const turnX = cx + (s.turnCardNudgeX || 0) * 0.28;
+        const turnY = by + 32 + (s.turnCardNudgeY || 0) * 0.30;
+        const turnW = 164 * scale('turnCardScale');
+        if (s.clusterTurnCard || selected.indexOf('turn_card') === 0 || selected === 'cluster_cid_lane') {
+            badge('turn_card', turnX, turnY, turnW, 42, (x, y) => {
+                turn(x - 42, y - 9, 0.55, ink);
+                text('350 m', x + 15 + (s.turnCardTextOffsetX || 0) * 0.25, y - 1, 20, ink, 'center');
+                text('Main road', x + (s.turnCardTextOffsetX || 0) * 0.25, y + 15, 14, ink, 'center');
             }, false);
+            if (s.amapLaneOutput !== 'off' || selected === 'cluster_cid_lane') {
+                badge('cluster_cid_lane', turnX, turnY + 32, turnW, 20, (x, y) => {
+                    lanes(x, y, 4, 0.60, false);
+                }, false);
+            }
         }
-
-        // Bottom-center Lane Bar & ETA Pill (accurate low placement right above bottom OEM bar)
-        if (s.amapLaneOutput !== 'off' || selected === 'cluster_cid_lane') {
-            badge('cluster_cid_lane', cx + (s.clusterCidLaneNudgeX || 0) * 0.28, by + bh - 68 + (s.clusterCidLaneNudgeY || 0) * 0.26, 134 * scale('clusterCidLaneScale'), 34, (x, y) => {
-                lanes(x, y - 1, 4, 0.80);
-            }, false);
-        }
+        // Bottom-center ETA remains independent.
         if (s.clusterEtaPill || selected === 'eta_pill') {
             badge('eta_pill', cx + (s.etaPillNudgeX || 0) * 0.28, by + bh - 34 + (s.etaPillNudgeY || 0) * 0.26, 184 * scale('etaPillScale'), 24, (x, y) => {
                 text('22:48  ·  5.9 km', x, y + 7, 16, aqua, 'center');

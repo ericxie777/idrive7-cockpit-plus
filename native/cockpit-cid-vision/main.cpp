@@ -307,6 +307,8 @@ struct GrabDiag {
     std::string pixelFormat;
     int exitCode = 0;
     size_t frameBytes = 0;
+    int mapTheme = 0, themeCandidate = 0, themeSamples = 0;
+    int64_t themeSince = 0, themeLast = 0;
 };
 
 void writeStateJson(const std::string &shmDir, uint64_t rev, bool grabberAlive,
@@ -360,7 +362,8 @@ void writeStateJson(const std::string &shmDir, uint64_t rev, bool grabberAlive,
         junc.roiName.c_str(),
         (long long)previewTs
     );
-    const std::string payload = std::string(head) + lanesJson + std::string(tail);
+    const std::string theme = diag.mapTheme == 1 ? "day" : (diag.mapTheme == -1 ? "night" : "unknown");
+    const std::string payload = "{\"mapTheme\":\"" + theme + "\"," + std::string(head + 1) + lanesJson + std::string(tail);
     writeAtomic(shmDir + "/state.json", payload.data(), payload.size());
 }
 
@@ -809,6 +812,8 @@ int main(int argc, char **argv) {
         if (ctrl.screenSeq != diag.screenSeq) {
             // Screen handoff invalidates geometry, not the navigation maneuver.
             diag.screenSeq = ctrl.screenSeq;
+            diag.themeCandidate = diag.themeSamples = 0;
+            diag.themeLast = 0;
             pipeline.reset();
             cachedLane = cockpit_vision::LaneResult();
             cachedJunc = cockpit_vision::JunctionResult();
@@ -908,6 +913,24 @@ int main(int argc, char **argv) {
         lastFrameFp = frameFp;
 
         bool stateDirty = false;
+        if (ctrl.active && (!ctrl.screenSeq || ctrl.screenProjected)) {
+            const int candidate = cockpit_vision::classifyMapTheme(frameBuf.data(), frameW, frameH, pixFmt);
+            if (!candidate || candidate != diag.themeCandidate || afterGrab-diag.themeLast > 1600) {
+                diag.themeCandidate = candidate;
+                diag.themeSince = afterGrab;
+                diag.themeSamples = candidate ? 1 : 0;
+            } else {
+                ++diag.themeSamples;
+                if (diag.themeSamples >= 3 && afterGrab-diag.themeSince >= 3000 && diag.mapTheme != candidate) {
+                    diag.mapTheme = candidate;
+                    stateDirty = true;
+                }
+            }
+            diag.themeLast = afterGrab;
+        } else {
+            diag.themeCandidate = diag.themeSamples = 0;
+            diag.themeLast = 0;
+        }
         // Static images still need a second sample to confirm a transition.
         if (fpUnchanged && lastCardValid && !pipeline.needsConfirmation() && !bridging &&
             (cachedLane.active || !ctrl.needLane || staticStreak < 1)) {

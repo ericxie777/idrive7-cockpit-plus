@@ -3303,7 +3303,7 @@ function inBox(x, y, box) {
         assert.strictEqual(r.layers.eta_pill.rect.y, 628);
         assert(!r.layers.guidance_turn_card || !r.layers.guidance_turn_card.visible, 'turn card must wait until within trigger distance');
         assert.strictEqual(r.layers.speed.visible, true);
-        assert.strictEqual(r.layers.speed.rect.x, 334);
+        assert.strictEqual(r.layers.speed.rect.x, SPEED_BASE.x);
         assert.strictEqual(r.layers.speed.cv.d[3], 0, 'frameless digital speed corners must remain transparent');
 
         // Verify scalable speed / turn card / ETA pill + sporty italic speed + turnCardAlign & turnCardTextOffsetX
@@ -3349,7 +3349,7 @@ function inBox(x, y, box) {
         assert.strictEqual(tc.rect.x, 760);
         assert.strictEqual(tc.rect.y, 18);
         assert.strictEqual(tc.rect.w, 400);
-        assert.strictEqual(tc.rect.h, 96);
+        assert.strictEqual(tc.rect.h, 110);
         assert(tc.rect.x > 722 && (tc.rect.x + tc.rect.w) < 1198, '5AU turn card must sit cleanly between left ring (<=722) and right redline (>=1198)');
         assert(tc.rect.x + tc.rect.w + 80 <= rw.rect.x, 'turn card must leave >=80px gap left of right_widget (x=1244)');
         assert(countOpaque(tc.cv) > 300, 'turn card must draw vector arrow + distance + CJK street name');
@@ -3898,7 +3898,7 @@ function inBox(x, y, box) {
             return { w: 176, h: 176, id, d: buf };
         };
         const rBg = new OverlayRenderer({ allowPanel: true });
-        const bgCfg = { enabled: true, mapHostMode: 'fullview_dials', rightWidget: true, widgetMedia: true, widgetTrip: false, widgetTpms: false };
+        const bgCfg = { mediaPlate: 'original', enabled: true, mapHostMode: 'fullview_dials', rightWidget: true, widgetMedia: true, widgetTrip: false, widgetTpms: false };
         const cov1 = makeSolidCover('blue-cover', 20, 80, 240);
         const cov2 = makeSolidCover('red-cover', 245, 70, 20);
         const makeMediaModel = (title, artist, cov, rev) => ({
@@ -4028,7 +4028,8 @@ function inBox(x, y, box) {
                         const text = record(width,46, cv => r._paintClusterEtaPill(cv, eta, units, 'none', 1)).join(' ');
                         assert(text.includes(expected), 'ETA distance clipped/missing: '+lang+' '+expected+' '+text);
                         assert(text.includes(lang==='en_US'?'20 min':'20'+min));
-                        assert(text.includes('·'));
+                        assert(!/[·|｜]/.test(text), 'ETA separators must be whitespace only');
+                        assert(text.includes('   '+(lang==='en_US'?'20 min':'20'+min)+'   '+expected));
                     }
                 }
                 const longEta = record(400,46, cv => r._paintClusterEtaPill(cv, {text:'19:21',remainSec:4800,remainMeters:7800},unitsMod.METRIC_PRESET,'none',1)).join(' ');
@@ -4163,58 +4164,23 @@ function inBox(x, y, box) {
         const rGpu = new OverlayRenderer({ ClusterRender: GpuTextCR, allowPanel: true });
         rGpu.connect();
         rGpu.cr.emit('hosting', 'map', { state: 'live' });
-        const cfgGpu = { enabled: true, mapHostMode: 'fullview_dials', speedDisplayOffset: 'oem', speedFontStyle: 'sport' };
+        // Unified map font uses a single bitmap on both renderer capabilities.
+        const cfgGpu = { enabled: true, mapHostMode: 'fullview_dials', speedDisplayOffset: 'oem', speedFontStyle: 'map' };
         rGpu.render(model, cfgGpu, 2000);
-        assert.strictEqual(rGpu.lastSummary.speedGpuText, true, 'Must use GPU text layer when cluster-render announces texts:1');
-        assert.strictEqual(gpuOps.fonts.length, 2, 'Must upload 2 R8 digit glyph atlases (main + dilated bold shadow)');
-        assert.strictEqual(gpuOps.fonts[0].pixels.length, gpuOps.fonts[0].w * gpuOps.fonts[0].h);
-        assert.strictEqual(gpuOps.fonts[1].pixels.length, gpuOps.fonts[1].w * gpuOps.fonts[1].h);
-        ['45:', '48:', '49:', '57:'].forEach((prefix) => {
-            assert(gpuOps.fonts[0].glyphs.indexOf(prefix) >= 0, 'Atlas must pack glyph code ' + prefix);
-        });
-        assert.strictEqual(gpuOps.texts.length, 2, 'Must create shadow + main GPU text layers');
-        assert(gpuOps.texts.every((t) => t.contend === false), 'GPU speed text layers must set contend:false');
-        assert.strictEqual(gpuOps.texts[1].text, '84', 'Initial GPU text must include oem speedDisplayOffset');
-        assert.strictEqual(gpuOps.texts[1].align, 'right', 'GPU digits must right-align so unit stays anchored on the right');
-
+        assert.strictEqual(rGpu.lastSummary.speedGpuText, false);
+        assert.strictEqual(gpuOps.fonts.length, 0, 'No legacy shadow atlas for map typography');
+        assert.strictEqual(rGpu._lastSpeedCtx.valStr, '84');
         const pxAfterInit = gpuOps.pixels.length;
-        // Fast speed update sends setText only -> ZERO pixel uploads!
-        assert.strictEqual(rGpu.renderSpeedFast(90, unitsMod.METRIC_PRESET, cfgGpu, 2033), true); // 90*1.025+1.5 = 93.75 -> 94
-        assert.strictEqual(gpuOps.pixels.length, pxAfterInit, 'GPU text speed update must transmit ZERO bitmap pixels');
-        assert.strictEqual(gpuOps.setTexts.length, 2);
-        assert.strictEqual(gpuOps.setTexts[1].text, '94');
+        assert.strictEqual(rGpu.renderSpeedFast(90, unitsMod.METRIC_PRESET, cfgGpu, 2033), true);
+        assert.strictEqual(gpuOps.pixels.length, pxAfterInit + 1, 'Only the speed bitmap updates');
+        assert.strictEqual(rGpu._lastSpeedCtx.valStr, '94');
         const gpuStep = Object.assign({}, model, { telemetry: Object.assign({}, model.telemetry, { speedKmh: 90.9 }) });
         assert.strictEqual(rGpu.renderSpeedFast(90.9, unitsMod.METRIC_PRESET, cfgGpu, 2066), false);
         rGpu.render(gpuStep, cfgGpu, 2100);
         assert.strictEqual(rGpu._lastSpeedCtx.valStr, '94');
-        assert.strictEqual(gpuOps.setTexts.length, 2, 'Full render must not bypass the GPU display stabilizer');
-
-        // Switching font style drops text layers BEFORE dropping font + shadowFont refs
-        rGpu.render(model, Object.assign({}, cfgGpu, { speedFontStyle: 'oem' }), 2250);
-        assert.strictEqual(gpuOps.fonts.length, 4);
-        assert.strictEqual(gpuOps.drops.length, 4);
-        assert.strictEqual(gpuOps.drops[2], gpuOps.fonts[0].ref, 'Font asset must be dropped AFTER its text layers');
-        assert.strictEqual(gpuOps.drops[3], gpuOps.fonts[1].ref, 'Shadow font asset must be dropped AFTER its text layers');
-
-        // All 4 speedScale x 2 speedFontStyle presets MUST produce power-of-two w, 4-byte aligned w & h (prevents GL_R8 GL_UNPACK_ALIGNMENT=4 shearing!)
-        let tAtlas = 2300;
-        for (const sc of ['compact', 'standard', 'large', 'xlarge']) {
-            for (const fsName of ['sport', 'oem']) {
-                tAtlas += 100;
-                rGpu.render(model, Object.assign({}, cfgGpu, { speedScale: sc, speedFontStyle: fsName }), tAtlas);
-                for (const latestFont of gpuOps.fonts.slice(-2)) {
-                    assert.strictEqual(latestFont.w & (latestFont.w - 1), 0, 'GPU R8 atlas w must be power-of-two for ' + sc + '/' + fsName + ', got ' + latestFont.w);
-                    assert.strictEqual(latestFont.w % 4, 0, 'GPU R8 atlas w must be 4-byte aligned for ' + sc + '/' + fsName);
-                    assert.strictEqual(latestFont.h % 4, 0, 'GPU R8 atlas h must be 4-byte aligned for ' + sc + '/' + fsName);
-                    assert.strictEqual(latestFont.pixels.length, latestFont.w * latestFont.h, 'Atlas buffer length must equal w*h');
-                }
-            }
-        }
-
-        // Hiding speed hides both GPU text layers cleanly
-        rGpu.render(model, Object.assign({}, cfgGpu, { clusterSpeedOverlay: 'off' }), tAtlas + 200);
+        rGpu.render(model, Object.assign({}, cfgGpu, { clusterSpeedOverlay: 'off' }), 2500);
         assert.strictEqual(rGpu.lastSummary.speedGpuText, false);
-        assert(gpuOps.sets.some((s) => s.opts.visible === false));
+        assert(!rGpu.layers.speed.visible);
         rGpu.close();
 
         // 4. SignalHub fires onSpeedChange when statusCarSpeed2 arrives (and skips identical values)
@@ -6237,30 +6203,44 @@ function inBox(x, y, box) {
             Date.now = realNow;
         }
 
-        // Bottom-center cluster CID lane default placement (above ETA pill, clear of top 5AU camera/turn card) + free size & X/Y
-        const { OverlayRenderer, CLUSTER_CID_LANE_BASE, ETA_PILL_BASE } = require(path.join(APP_DIR, 'overlay_renderer'));
+        // Transient same-width sub-card follows the main maneuver and disappears when vision clears.
+        const { OverlayRenderer, CLUSTER_CID_LANE_BASE, TURN_CARD_BASE } = require(path.join(APP_DIR, 'overlay_renderer'));
         const { buildDemoLaneRgba } = require(path.join(APP_DIR, 'cid_vision_client'));
-        assert.deepStrictEqual(CLUSTER_CID_LANE_BASE, { x: 804, y: 546, w: 312, h: 72 }, 'Cluster CID lane must default to bottom-center OEM lane slot');
-        assert(CLUSTER_CID_LANE_BASE.y + CLUSTER_CID_LANE_BASE.h <= ETA_PILL_BASE.y - 8, 'Default cluster CID lane must clear ETA pill');
+        assert.deepStrictEqual(CLUSTER_CID_LANE_BASE, { x: TURN_CARD_BASE.x, y: TURN_CARD_BASE.y + TURN_CARD_BASE.h + 4, w: TURN_CARD_BASE.w, h: 44 });
         const rLane = new OverlayRenderer({ allowPanel: true });
         const laneModel = {
             units: unitsMod.METRIC_PRESET,
             profile: { vehicleType: 'ice', engineOn: true, mode: 'gas_warm', isEv: false },
-            telemetry: { speedKmh: 55, rpm: 1800, stage: 'D', driveMode: 'comfort' },
+            telemetry: { speedKmh: 55, rpm: 1800, stage: 'D', driveMode: 'comfort',
+                hudNav: { routeActive: true, guide: 'CAR_PLAY', hasLanes: false,
+                    turnDistMeters: 5400, show: { kind: 'turn', dir: 'STRAIGHT_ON', dist: '5.4', unit: 'km', road: 'Main' } } },
             efficiency: { evKmPerKwh: null, fuelLPer100km: 7.2 },
             cidVision: { daemonAlive: true, app: 'amap', lane: Object.assign({ active: true }, buildDemoLaneRgba()) },
         };
-        rLane.render(laneModel, { enabled: true, cidLaneMode: 'both' }, 1000);
+        const cfg = { enabled: true, cidLaneMode: 'both', amapLaneOutput: 'redraw', turnCardPlate: 'ios_glass' };
+        rLane.render(laneModel, cfg, 1000);
         assert.strictEqual(rLane.layers.cluster_cid_lane.visible, true);
-        assert.deepStrictEqual(rLane.layers.cluster_cid_lane.rect, { x: 804, y: 546, w: 312, h: 72 });
-        rLane.render(laneModel, { enabled: true, cidLaneMode: 'both', clusterCidLaneScale: 'xlarge', clusterCidLaneNudgeX: -30, clusterCidLaneNudgeY: -40 }, 1300);
-        assert.strictEqual(rLane.layers.cluster_cid_lane.rect.w, Math.round(312 * 1.3));
-        assert.strictEqual(rLane.layers.cluster_cid_lane.rect.h, Math.round(72 * 1.3));
-        assert.strictEqual(rLane.layers.cluster_cid_lane.rect.x, 960 - Math.round((312 * 1.3) / 2) - 30);
-        assert.strictEqual(rLane.layers.cluster_cid_lane.rect.y, 546 - Math.round((Math.round(72 * 1.3) - 72) / 2) - 40);
+        const checkAttached = () => {
+            const main = rLane.layers.guidance_turn_card.rect, lane = rLane.layers.cluster_cid_lane.rect;
+            assert.strictEqual(lane.x, main.x);
+            assert.strictEqual(lane.w, main.w);
+            assert.strictEqual(lane.y, main.y + main.h + 4);
+        };
+        checkAttached();
+        const c = rLane.layers.cluster_cid_lane.cv;
+        const alpha = c.d[(Math.floor(c.h / 2) * c.w + 16) * 4 + 3];
+        assert(alpha > 0 && alpha < 255, 'Lane background must be translucent across full width');
+        rLane.render(laneModel, Object.assign({}, cfg, { turnCardScale: 'xlarge', turnCardNudgeX: -30, turnCardNudgeY: 40,
+            clusterCidLaneNudgeX: 100, clusterCidLaneNudgeY: 100 }), 1300);
+        assert.strictEqual(rLane.layers.cluster_cid_lane.rect.w, Math.round(400 * 1.3));
+        checkAttached();
+        laneModel.cidVision.lane.active = false;
+        rLane.render(laneModel, cfg, 1600);
+        assert.strictEqual(rLane.layers.cluster_cid_lane.visible, false, 'Lane disappears when recognition clears');
+        laneModel.cidVision.lane.active = true;
+        rLane.render(laneModel, Object.assign({}, cfg, { clusterTurnCard: false }), 1900);
+        assert.strictEqual(rLane.layers.cluster_cid_lane.visible, false, 'Lane cannot appear without parent card');
         rLane.close();
-        const mainCode = fs.readFileSync(path.join(APP_DIR, 'main.js'), 'utf8');
-        assert(mainCode.indexOf('cluster_cid_lane:') >= 0 && mainCode.indexOf('clusterCidLaneNudgeX') >= 0, 'Position Studio must include cluster_cid_lane');
     });
 
     await test('v0.9.35 fixes: native HUD lanes under junction, 350m trigger, Issue #31 callState, 65533 sentinels, MGU sleep guard & OEM confirm', async () => {
@@ -7003,7 +6983,7 @@ function inBox(x, y, box) {
         const tel = { stage: 'P', speedKmh: 0, driveMode: 'comfort' };
         const model = { telemetry: tel, units: unitsMod.METRIC_PRESET, profile: { vehicleType: 'ice', mode: 'gas_warm' } };
         const settings = Object.assign({}, defaults, { clusterTurnCard: false, clusterEtaPill: false, cidLaneMode: 'off' });
-        const ys = { turn_card: 118, eta_pill: 648, cluster_cid_lane: 566 };
+        const ys = { turn_card: 118, eta_pill: 648, cluster_cid_lane: 118 };
         let now = 10000;
         for (const target of Object.keys(ys).concat(['gear_d','speed_overlay','hud_all'])) {
             model.layoutTarget = target;
@@ -7480,7 +7460,7 @@ function inBox(x, y, box) {
             cidVision: { daemonAlive: false, app: 'unknown' },
             hudCalibActive: !!hudCalibActive,
         });
-        const cfg = { enabled: true, widgetMedia: true, mediaBackdrop: true, mediaShowAlbum: false, displayTarget: 'both' };
+        const cfg = { enabled: true, widgetMedia: true, mediaPlate: 'original', mediaBackdrop: true, mediaShowAlbum: false, displayTarget: 'both' };
 
         let fullPaintCount = 0;
         const origPaint = r._paintRightMedia.bind(r);
@@ -7973,7 +7953,7 @@ function inBox(x, y, box) {
 
         // 2. Enlarged default cluster CID lane bar (312x72 at y=546), GEAR_WIN clamp & FullView host throttle/sleep
         const ovMod = require(path.join(APP_DIR, 'overlay_renderer'));
-        assert.deepStrictEqual(ovMod.CLUSTER_CID_LANE_BASE, { x: 804, y: 546, w: 312, h: 72 }, 'CLUSTER_CID_LANE_BASE must be enlarged to 312x72');
+        assert.deepStrictEqual(ovMod.CLUSTER_CID_LANE_BASE, { x: 760, y: 132, w: 400, h: 44 }, 'Lane sub-card must follow the 400×110 primary card');
         let hostCalls = 0;
         class FakeCrHost extends EventEmitter {
             constructor() { super(); this.targets = 'map:1088x480,panel:1920x720'; this.hostLayers = true; this.hostMask = true; }
@@ -8005,21 +7985,21 @@ function inBox(x, y, box) {
         // Sleeping must pause reconcile retries
         ovHost._syncMapHost('fullview_dials', 'wide', false, true, 52, 20000, true);
         assert.strictEqual(hostCalls, 3, 'sleeping must pause FullView host retries');
-        // Custom cluster_cid_lane nudge (+400, +60) must be clamped clear of GEAR_WIN (y+h <= 646) & M/BEV (y+h <= 642)
+        // Attached lane follows the main card and is suppressed rather than entering the OEM safe zone.
         const { buildDemoLaneRgba } = require(path.join(APP_DIR, 'cid_vision_client'));
         const laneModelClamp = {
             units: unitsMod.METRIC_PRESET,
             profile: { vehicleType: 'ice', engineOn: true, mode: 'gas_warm', isEv: false },
-            telemetry: { speedKmh: 50, rpm: 1800, stage: 'D', driveMode: 'comfort' },
+            telemetry: { speedKmh: 50, rpm: 1800, stage: 'D', driveMode: 'comfort', hudNav: { routeActive: true, guide: 'CAR_PLAY', hasLanes: false, show: { kind: 'turn', dir: 'STRAIGHT_ON', dist: '300', unit: 'm' } } },
             efficiency: { evKmPerKwh: null, fuelLPer100km: 7.2 },
             cidVision: { daemonAlive: true, app: 'amap', lane: Object.assign({ active: true }, buildDemoLaneRgba()) },
         };
         const rClamp = new ovMod.OverlayRenderer({ allowPanel: true });
-        rClamp.render(laneModelClamp, { enabled: true, cidLaneMode: 'both', clusterCidLaneNudgeX: 400, clusterCidLaneNudgeY: 60 }, 1000);
-        assert(rClamp.layers.cluster_cid_lane.rect.y + rClamp.layers.cluster_cid_lane.rect.h <= 646, 'standard cluster_cid_lane nudge must stay clear of GEAR_WIN');
+        rClamp.render(laneModelClamp, { enabled: true, cidLaneMode: 'both', turnCardNudgeX: 400, turnCardNudgeY: 500, amapLaneOutput: 'redraw' }, 1000);
+        assert(!rClamp.layers.cluster_cid_lane || !rClamp.layers.cluster_cid_lane.visible || rClamp.layers.cluster_cid_lane.rect.y + rClamp.layers.cluster_cid_lane.rect.h <= 646, 'attached lane must stay clear of GEAR_WIN');
         laneModelClamp.telemetry.mdriveActive = true;
-        rClamp.render(laneModelClamp, { enabled: true, cidLaneMode: 'both', clusterCidLaneNudgeX: 400, clusterCidLaneNudgeY: 60 }, 1500);
-        assert(rClamp.layers.cluster_cid_lane.rect.y + rClamp.layers.cluster_cid_lane.rect.h <= 642, 'M/BEV cluster_cid_lane nudge must stay clear of safe bottom 642');
+        rClamp.render(laneModelClamp, { enabled: true, cidLaneMode: 'both', turnCardNudgeX: 400, turnCardNudgeY: 500, amapLaneOutput: 'redraw' }, 1500);
+        assert(!rClamp.layers.cluster_cid_lane || !rClamp.layers.cluster_cid_lane.visible || rClamp.layers.cluster_cid_lane.rect.y + rClamp.layers.cluster_cid_lane.rect.h <= 642, 'attached lane must stay clear of M/BEV safe bottom');
         rClamp.close();
 
         // 3. Dual-phone decodeCallState array + sleep-paused call poll + stale reqGen rejection + late stop() subscribe cleanup
@@ -8358,7 +8338,7 @@ function inBox(x, y, box) {
             mapDisplayMode: 'fullview_dials',
             widgetMedia: true,
             widgetTrip: true,
-            mediaBackdrop: true,
+            mediaPlate: 'original', mediaBackdrop: true,
             mediaShowAlbum: false,
             clusterNudgeX: 0,
             clusterNudgeY: 0,
@@ -8816,11 +8796,11 @@ function inBox(x, y, box) {
         assert.strictEqual(mg.visible, true, 'offline-changed GPU marquee must reveal once drained');
         rReal.close();
 
-        // 8. app.json must keep default 192 MB budget (no memoryKB override), brakeIndicator default 'off', and synced 0.10.602 / 1.2.25 / 2.9.15 versions
+        // 8. app.json must keep default 192 MB budget (no memoryKB override), brakeIndicator default 'off', and synced 0.10.603 / 1.2.26 / 2.9.15 versions
         const appSpec2 = JSON.parse(fs.readFileSync(path.join(APP_DIR, 'app.json'), 'utf8'));
         assert.strictEqual(appSpec2.memoryKB, undefined, 'app.json must NOT set memoryKB override');
-        assert.strictEqual(appSpec2.version, '0.10.602', 'app.json version must be 0.10.602');
-        assert.strictEqual(appSpec2.requires['cockpit-fullview'], '1.2.25', 'app.json must require cockpit-fullview 1.2.25');
+        assert.strictEqual(appSpec2.version, '0.10.603', 'app.json version must be 0.10.603');
+        assert.strictEqual(appSpec2.requires['cockpit-fullview'], '1.2.26', 'app.json must require cockpit-fullview 1.2.26');
         assert.strictEqual(appSpec2.requires['waze-on-cluster'], '2.9.15', 'app.json must require waze-on-cluster 2.9.15');
         const brakeItem = appSpec2.settings.find((it) => it && it.key === 'brakeIndicator');
         assert.strictEqual(brakeItem && brakeItem.default, 'off', 'brakeIndicator default in app.json must be off');

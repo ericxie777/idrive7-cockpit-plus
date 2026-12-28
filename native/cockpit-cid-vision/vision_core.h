@@ -132,6 +132,9 @@ bool extractJunction3d(const uint8_t *frame, uint32_t fw, uint32_t fh, PixelForm
 void makePreviewRgb24(const uint8_t *frame, uint32_t fw, uint32_t fh, PixelFormat fmt,
                       uint32_t pw, uint32_t ph, std::vector<uint8_t> *outRgb);
 
+// Returns 1 for light map, -1 for dark map, 0 for ambiguous frames.
+int classifyMapTheme(const uint8_t *frame, uint32_t fw, uint32_t fh, PixelFormat fmt);
+
 // Stateful temporal debouncer (2-frame confirm on/off to eliminate flicker).
 class VisionPipeline {
 public:

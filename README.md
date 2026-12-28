@@ -20,6 +20,21 @@
 ## Eric 版本修改记录
 
 <!-- eric-release-log:start -->
+### eric-v0.10.6-r3 · 2026-12-28
+
+基于 Hyperionism v0.10.6；MGU Store 安装版本 0.10.603；配套 FullView Companion 1.2.26。
+
+- 新增默认的 iOS27 Glass（自动切换日夜模式），使用半透明渐变、边缘高光与模拟折射纹理；仅应用于导航主卡、车道副卡、ETA 和数字车速。保留原背景选项。
+- 导航仅保留长卡片布局，主卡 400×110；车道指引作为同宽 400×44 的临时副卡紧贴主卡下方，随识别出现或消失；箭头缩短至 28 px，推荐与非推荐以明暗区分。HUD 的原车道绘制方式不变。
+- ETA 删除全部分隔符，只保留空格，整体居中。
+- 数字车速采用与地图相协调的字体、移除数字描边、缩短背景至 264×108；保留既有车速平滑机制，不改车辆原始速度信号。
+- 右侧媒体、行程、胎压等不添加玻璃背景；汽油车媒体强调色调整为红橙色。
+- FullView Companion 增加地图画面日夜识别，上报稳定后的明暗状态；不依赖 CarPlay 私有日夜 API。确认后自动切换玻璃与文字颜色。
+- 发行流程复用上游 v0.10.6 中匹配版本且通过 SHA-256 校验的 cluster-render 2.9.12、waze-on-cluster 2.9.15、robertn_waze_cluster 0.7.1 原包，不再重新编译。仅构建本次修改的 Cockpit+ 与 FullView Companion。
+- 日夜实际软件渲染、车道尺寸与出现/消失、ETA 空格分隔已通过测试；实车的识别、切换与 MGU 渲染性能仍待确认。玻璃为轻量模拟纹理，不是实时光学折射。
+
+[发行包与说明](https://github.com/ericxie777/idrive7-cockpit-plus/releases/tag/eric-v0.10.6-r3)
+
 ### eric-v0.10.6-r2 · 2026-12-28
 
 基于 Hyperionism v0.10.6（个人修改版）；MGU Store 安装版本 0.10.602；配套 FullView Companion 1.2.25。

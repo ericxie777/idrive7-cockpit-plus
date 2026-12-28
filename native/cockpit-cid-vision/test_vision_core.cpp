@@ -121,6 +121,15 @@ std::vector<uint8_t> makeRhdSchematicAmapBgra() {
 }  // namespace
 
 int main() {
+    {
+        std::vector<uint8_t> img(320*120*4, 220);
+        assert(cockpit_vision::classifyMapTheme(img.data(),320,120,cockpit_vision::PixelFormat::BGRA32)==1);
+        std::fill(img.begin(),img.end(),45);
+        assert(cockpit_vision::classifyMapTheme(img.data(),320,120,cockpit_vision::PixelFormat::BGRA32)==-1);
+        std::fill(img.begin(),img.end(),120);
+        assert(cockpit_vision::classifyMapTheme(img.data(),320,120,cockpit_vision::PixelFormat::BGRA32)==0);
+    }
+
     VisionConfig cfg;
     const int fw = 1920, fh = 720;
 

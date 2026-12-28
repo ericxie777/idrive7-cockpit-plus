@@ -419,6 +419,7 @@ class CidVisionClient {
         this.state.imagePoolKB = 0;
         this.state.laneHeld = false;
         this.state.grabberAlive = false;
+        this.state.mapTheme = 'unknown';
         this.state.detected = null;
         this.state.oemLane.active = false;
         for (const image of [this.state.lane, this.state.junction]) {
@@ -460,6 +461,7 @@ class CidVisionClient {
         }
 
         this.state.rev = Number(raw.rev) || 0;
+        this.state.mapTheme = raw.mapTheme === 'day' || raw.mapTheme === 'night' ? raw.mapTheme : 'unknown';
         if (this._screenSeq && raw.screenSeq !== undefined && raw.screenSeq !== this._screenSeq) raw.grabberAlive = false;
         this.state.grabberAlive = Boolean(raw.grabberAlive);
         this.state.captureStats = raw.captureStats;

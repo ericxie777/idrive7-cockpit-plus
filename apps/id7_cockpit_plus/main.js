@@ -224,7 +224,7 @@ function createBackgroundRuntime(bg) {
         bg.app.on('shutdown', flushOnShutdown);
     }
     let onProfileApplied = null;
-    const VALID_POS_TARGETS = { turn_card: 1, eta_pill: 1, cluster_cid_lane: 1, speed_overlay: 1, gear_d: 1, hud_all: 1 };
+    const VALID_POS_TARGETS = { turn_card: 1, eta_pill: 1, speed_overlay: 1, gear_d: 1, hud_all: 1 };
     const normalizePosTarget = (raw) => {
         const k = String(raw || '');
         return VALID_POS_TARGETS[k] ? k : 'turn_card';
@@ -363,7 +363,8 @@ function isStationaryForDemo(tel) {
                 if (expSt && (expSt.active || expSt.busy)) diagRecorder.stopExportServer();
             }
             // Allow active CarPlay/AA route capture even while parked in P (0% CPU whenever no route is active or car is sleeping)
-            const wantDaemon = Boolean(appOn && isProjNav && !sleeping && !cockpitMenuForeground && (wantCidJunc || wantCidLane));
+            const wantGlassTheme = cluster && ['turnCardPlate','etaPillPlate','speedPlate'].some(k => settings.get(k) === 'ios_glass');
+            const wantDaemon = Boolean(appOn && isProjNav && !sleeping && !cockpitMenuForeground && (wantCidJunc || wantCidLane || wantGlassTheme));
             visionClient.updateControl({
                 active: wantDaemon,
                 screenOwner: hn && hn.screenOwner,
@@ -381,6 +382,7 @@ function isStationaryForDemo(tel) {
                 ? {
                     daemonAlive: liveVision.daemonAlive,
                     grabberAlive: liveVision.grabberAlive,
+                    mapTheme: liveVision.grabberAlive ? liveVision.mapTheme : 'unknown',
                     capture: 'demo',
                     frames: liveVision.frames || 0,
                     imagePoolKB: liveVision.imagePoolKB || 0,
@@ -397,6 +399,7 @@ function isStationaryForDemo(tel) {
                 : {
                     daemonAlive: liveVision.daemonAlive,
                     grabberAlive: liveVision.grabberAlive,
+                    mapTheme: liveVision.grabberAlive ? liveVision.mapTheme : 'unknown',
                     frames: liveVision.frames || 0,
                     imagePoolKB: liveVision.imagePoolKB || 0,
                     side: liveVision.side || 'unknown',
@@ -738,7 +741,6 @@ mgu.run({
         const POS_TARGETS = {
             turn_card:        { label: 'Turn card',             xKey: 'turnCardNudgeX',       yKey: 'turnCardNudgeY',      minX: -520, maxX: 520,  minY: -18,  maxY: 500 },
             eta_pill:         { label: 'ETA capsule',           xKey: 'etaPillNudgeX',        yKey: 'etaPillNudgeY',       minX: -520, maxX: 520,  minY: -560, maxY: 60  },
-            cluster_cid_lane: { label: 'Cluster lane bar',      xKey: 'clusterCidLaneNudgeX', yKey: 'clusterCidLaneNudgeY',minX: -520, maxX: 520,  minY: -500, maxY: 120 },
             speed_overlay:    { label: 'Digital speed',         xKey: 'speedOverlayNudgeX',   yKey: 'speedOverlayNudgeY',  minX: -300, maxX: 960,  minY: -300, maxY: 220 },
             gear_d:           { label: 'Gear display',          xKey: 'gearNudgeX',           yKey: 'gearNudgeY',          minX: -300, maxX: 1220, minY: -360, maxY: 230 },
             hud_all:          { label: 'Cockpit+ HUD guidance', xKey: 'hudNudgeX',            yKey: 'hudNudgeY',           minX: -40,  maxX: 40,   minY: -40,  maxY: 80  },

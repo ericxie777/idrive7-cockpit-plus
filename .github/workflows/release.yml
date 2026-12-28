@@ -82,12 +82,15 @@ jobs:
         run: |
           node test/run_tests.js
           node test/fullview_companion_test.js
+          node test/ios_glass_test.js
 
       - name: Set up Rust toolchain (for waze-on-cluster daemon tests)
+        if: github.repository != 'ericxie777/idrive7-cockpit-plus'
         run: |
           rustup toolchain install 1.90.0 --profile minimal --component clippy
 
       - name: Fetch, patch & build open-source native MGU components (cluster-render, waze-on-cluster, robertn_waze_cluster)
+        if: github.repository != 'ericxie777/idrive7-cockpit-plus'
         run: |
           rm -rf /tmp/up && mkdir -p /tmp/up
           git clone -q https://github.com/robertnisipeanu/idrive-apps.git /tmp/up/idrive-apps
@@ -114,6 +117,13 @@ jobs:
 
           ls -lh /tmp/up/idrive-apps/release/out
 
+      - name: Reuse verified official FullView native packages
+        if: github.repository == 'ericxie777/idrive7-cockpit-plus'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_VER: ${{ steps.meta.outputs.base_version }}
+        run: python3 release/reuse_upstream.py "$BASE_VER" /tmp/upstream-reuse
+
       - name: Build & test native C++ CID vision daemon (Ubuntu 18.04 MGU ABI)
         run: |
           docker run --rm -v "$PWD/native/cockpit-cid-vision:/src" -w /src ubuntu:18.04 bash -e -o pipefail -c "
@@ -132,6 +142,9 @@ jobs:
         run: |
           rm -rf dist/
           EXTRA_CATS="/tmp/up/idrive-apps/release/out/catalog.json"
+          if [[ "$GITHUB_REPOSITORY" == "ericxie777/idrive7-cockpit-plus" ]]; then
+            EXTRA_CATS="/tmp/upstream-reuse/catalog.json"
+          fi
           node release/build_catalog.js \
             --repo "${{ github.repository }}" \
             --tag "${{ steps.meta.outputs.tag }}" \

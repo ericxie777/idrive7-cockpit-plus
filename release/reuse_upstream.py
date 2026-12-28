@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""Reuse only exact pinned official FullView artifacts, with catalog hash validation."""
+import hashlib
+import json
+import pathlib
+import re
+import subprocess
+import sys
+
+REPO = "Hyperionism/idrive7-cockpit-plus"
+def verify_catalog(cat, pins, base):
+    if cat.get("schema") != 2:
+        raise ValueError("Expected Schema 2 upstream catalog")
+    expected = {
+        "cluster-render": pins["clusterRenderVersion"],
+        "waze-on-cluster": pins["wazeOnClusterVersion"],
+        "robertn_waze_cluster": pins["robertnWazeAppVersion"],
+    }
+    result = []
+    for cid, ver in expected.items():
+        rows = [x for x in cat["components"] if x.get("id") == cid]
+        if len(rows) != 1 or rows[0].get("version") != ver:
+            raise ValueError(f"Missing or mismatched upstream {cid} {ver}")
+        row = rows[0]
+        art = row["artifact"]
+        name = art["name"]
+        if name != f"{cid}@{ver}.tgz":
+            raise ValueError(f"Unexpected artifact: {name}")
+        if art["url"] != f"https://github.com/{REPO}/releases/download/v{base}/{name}":
+            raise ValueError(f"Not an official versioned asset: {name}")
+        if not re.fullmatch(r"[0-9a-f]{64}", art["sha256"]) or not isinstance(art["size"], int) or art["size"] <= 0:
+            raise ValueError(f"Invalid artifact hash/size: {name}")
+        if row.get("icon") and not re.fullmatch(r"[A-Za-z0-9_.-]+\.png", row["icon"]):
+            raise ValueError("Invalid icon")
+        result.append(row)
+    return result
+
+def verify_file(file, sha, size=None):
+    data = file.read_bytes()
+    if hashlib.sha256(data).hexdigest() != sha or (size is not None and len(data) != size):
+        raise ValueError(f"SHA-256 or size mismatch: {file.name}")
+
+def main():
+    base, dest = sys.argv[1:]
+    if not re.fullmatch(r"\d+\.\d+\.\d+", base):
+        raise ValueError("Invalid upstream release version")
+    dest = pathlib.Path(dest)
+    dest.mkdir(parents=True, exist_ok=False)
+    pins = json.loads(subprocess.check_output(["node", "-e", "console.log(JSON.stringify(require('./native/fullview-patch.js').UPSTREAM_PINS))"]))
+    def get(name):
+        subprocess.run(["gh", "release", "download", "v"+base, "--repo", REPO, "--pattern", name, "--dir", str(dest)], check=True)
+    get("catalog.json")
+    path = dest / "catalog.json"
+    rows = verify_catalog(json.loads(path.read_text()), pins, base)
+    downloaded = set()
+    for row in rows:
+        art = row["artifact"]
+        get(art["name"])
+        verify_file(dest / art["name"], art["sha256"], art["size"])
+        if row.get("icon"):
+            icon = row["icon"]
+            if icon not in downloaded:
+                get(icon)
+                downloaded.add(icon)
+            verify_file(dest / icon, row["iconSha256"])
+        print("Verified and reused", row["id"], row["version"])
+    path.write_text(json.dumps({"schema": 2, "components": rows}, indent=2)+"\n")
+if __name__ == "__main__":
+    main()

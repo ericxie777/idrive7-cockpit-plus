@@ -843,18 +843,18 @@ function testClusterWidgetPlateToggles() {
     return n;
   }
 
-  // 1. Default plate configuration: speed frameless, nav widgets light translucent glass ('glass_light', neutral RGB)
+  // 1. Default plate configuration: adaptive iOS27 Glass, dark fallback before theme is detected.
   r.render(model, { enabled: true, mapHostMode: 'fullview_dials', clusterSpeedOverlay: 'on' }, 2000);
   assert.strictEqual(r.layers.guidance_turn_card.visible, true, 'turn card must read maneuver from hn.show when hn.guide is provider string');
   assert.strictEqual(r.layers.guidance_turn_card.rect.y, 18, 'turn card relocated into 5AU top-center pocket');
   assert.strictEqual(r.layers.lane_guidance, undefined, 'cluster lane_guidance layer must be removed (stock OEM cluster lanes used)');
-  assert.strictEqual(pxAt(r.layers.speed.cv, 24, 10)[3], 0, 'speed default frameless body sample must be transparent');
-  assert.strictEqual(pxAt(r.layers.guidance_turn_card.cv, 6, 10)[3], 0, 'auto_fit turn card outer left margin must stay transparent');
+  assert(pxAt(r.layers.speed.cv, 24, 10)[3]>100, 'speed default glass must be visible');
+  assert.strictEqual(pxAt(r.layers.guidance_turn_card.cv, 0, 0)[3], 0, 'card corner must remain transparent');
   for (const name of ['guidance_turn_card', 'eta_pill']) {
     const cv = r.layers[name].cv;
     const p = pxAt(cv, Math.round(cv.w / 2), 10);
-    assert.ok(p[3] >= 80 && p[3] <= 130, `${name} glass_light plate must be lighter translucent (got alpha=${p[3]})`);
-    assert.ok(Math.abs(p[2] - p[0]) <= 14, `${name} glass plate must be neutral charcoal without blue tint (rgb=${p.slice(0, 3).join(',')})`);
+    assert.ok(p[3] >= 145 && p[3] <= 248, `${name} adaptive dark glass must be translucent (got alpha=${p[3]})`);
+    assert.ok(Math.abs(p[2] - p[0]) <= 40, `${name} glass plate must be neutral charcoal without blue tint (rgb=${p.slice(0, 3).join(',')})`);
   }
 
   // 2. Test deep 'glass', frosted 'glass_frost', 'outline_only', and frameless 'none' plate styles

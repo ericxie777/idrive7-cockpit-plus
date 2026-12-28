@@ -2230,6 +2230,27 @@ void makePreviewRgb24(const uint8_t *frame, uint32_t fw, uint32_t fh, PixelForma
     }
 }
 
+// Sample three broad map bands; avoid the top guidance, bottom ETA and side widgets.
+int classifyMapTheme(const uint8_t *frame, uint32_t fw, uint32_t fh, PixelFormat fmt) {
+    if (!frame || fw < 32 || fh < 24) return 0;
+    int votesDay=0, votesNight=0;
+    for (int band=0; band<3; ++band) {
+        int light=0, dark=0, n=0;
+        for (int y=0; y<9; ++y) for (int x=0; x<10; ++x) {
+            const int sx=int(fw*(.14 + .15*band + .014*x));
+            const int sy=int(fh*(.29 + .055*y));
+            uint8_t r,g,b; readRgb(frame,fw,fmt,sx,sy,r,g,b);
+            const int l=(77*r+150*g+29*b)/256;
+            if(l>=150) ++light;
+            if(l<=93) ++dark;
+            ++n;
+        }
+        if(light*100>=n*55) ++votesDay;
+        if(dark*100>=n*65) ++votesNight;
+    }
+    return votesDay>=2 && votesNight==0 ? 1 : (votesNight>=2 && votesDay==0 ? -1 : 0);
+}
+
 // Retain card side and confirmed geometry across turns, never the old pixels.
 void VisionPipeline::advanceTurn() {
     laneHitStreak_ = laneMissStreak_ = 0;

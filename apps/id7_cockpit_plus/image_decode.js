@@ -973,6 +973,23 @@ function buildWingJunctionImage(rgba, sw, sh, dstW, dstH, ox, oy) {
     return out;
 }
 
+// Clip the compact foreground media card at the calibrated outer dial tick boundary.
+function clipWingBackdrop(d, w, h, ox, oy) {
+    const g = DEFAULT_WING_GEOM, m = buildWingMaskMeta(g);
+    const x0 = typeof ox === 'number' ? ox : 1244, y0 = typeof oy === 'number' ? oy : 88;
+    for (let y = 0; y < h; y++) {
+        const wy = y0 + y, outerX = pwl(g.outer, wy);
+        for (let x = 0; x < w; x++) {
+            const i = (y * w + x) * 4 + 3;
+            if (!d[i]) continue;
+            const wx = x0 + x, topY = evalWingTopY(g, m, wx);
+            const mask = smoothstep(topY + 1, topY + 5, wy) * smoothstep(m.botY - 1, m.botY - 5, wy) *
+                smoothstep(outerX - 1, outerX - 5, wx);
+            d[i] = Math.round(d[i] * mask);
+        }
+    }
+}
+
 module.exports = {
     MAX_BYTES,
     MAX_SIDE,
@@ -988,5 +1005,6 @@ module.exports = {
     DEFAULT_COVER_SOCK,
     setCoverProbe,
     buildStockBackdrop,
+    clipWingBackdrop,
     buildWingJunctionImage,
 };

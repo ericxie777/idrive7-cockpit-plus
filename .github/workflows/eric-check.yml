@@ -62,6 +62,7 @@ jobs:
           python3 vendor/cauliflowermossgrape-idrive7-apps/kit/tools/build.py --app-root . --stub-sdk id7_cockpit_plus
           REQUIRE_DIST=1 node test/run_tests.js
           node test/fullview_companion_test.js
+          node test/ios_glass_test.js
           make -C native/cockpit-cid-vision test
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push' || steps.prepare.outputs.tag != ''
