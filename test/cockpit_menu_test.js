@@ -145,8 +145,13 @@ module.exports = async function testMenu(save) {
         focus('STUDIO',false); assert(!editing); focus('STUDIO',true); await wait();
         await tap('layout-xAxis'); handlers.ST_NEXT(); handlers.ST_OK(); await wait();
         assert.strictEqual(values.turnCardNudgeX,0);
-        await tap('layout-posTarget'); await tap('layout-page1'); await tap('layout-option5');
-        assert.strictEqual(values.posTarget, 'hud_all', 'posTarget option 5 must select hud_all');
+        await tap('layout-posTarget');
+        assert.deepStrictEqual(settings.item('posTarget').options.map(v => v[0]),
+            ['turn_card', 'eta_pill', 'speed_overlay', 'gear_d', 'hud_all'],
+            'Only supported layout adjustment targets should remain');
+        assert(!frame.targets.some(x => x.key === 'layout-page1'), 'Five adjustment targets fit on one page');
+        await tap('layout-option4');
+        assert.strictEqual(values.posTarget, 'hud_all', 'posTarget option 4 must select hud_all');
         menu.update({telemetry:{huPowerOff:true,speedKmh:0}}); assert(!editing);
         update(0); await wait(); assert(editing);
         menu.visible(false); assert(!editing);

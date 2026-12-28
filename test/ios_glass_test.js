@@ -113,5 +113,20 @@ for(const key of ['turnCardPlate','etaPillPlate','speedPlate']){
 }
 assert.strictEqual(settings.find(x=>x.key==='mediaPlate').default,'none');
 assert.strictEqual(settings.find(x=>x.key==='belowSpeedPlate').default,'none');
+m.telemetry.speedKmh=0;
+m.layoutTarget='turn_card';
+const previewCfg=Object.assign({},cfg,{clusterTurnCard:false,clusterEtaPill:false,cidLaneMode:'off'});
+for(const [idx,theme] of ['day','night'].entries()){
+ m.cidVision.mapTheme=theme;
+ r.render(m,previewCfg,5000+idx*1000);
+ const layer=r.layers.studio_0;
+ assert(layer && layer.visible,'stationary layout preview exists');
+ const pix=at(layer.cv,30,50);
+ assert(theme==='day'?pix[0]>150:pix[0]<150,'preview must repaint resolved day/night glass');
+}
+m.layoutTarget=null;
+r.render(m,previewCfg,7000);
+assert(!r.layers.studio_0,'preview cleanup');
+console.log('PASS studio preview day/night theme and cleanup');
 r.close();
 console.log('PASS: unknown theme retains prior, lane disappearance, original frameless option, theme defaults and labels');

@@ -3430,7 +3430,7 @@ class OverlayRenderer {
             });
             mark('hud', sampleLane, 'lane', showAnyHudLane);
         }
-        if (preview) this._drawStudio(samples, s, units);
+        if (preview) this._drawStudio(samples, s, units, { turnCardPlate, etaPillPlate, speedPlate, speedFontStyle, turnCardAlign });
         else this.clearStudio();
     }
 
@@ -3438,7 +3438,8 @@ class OverlayRenderer {
         if (this._studioCount) this._drawStudio([], {}, {});
     }
 
-    _drawStudio(samples, s, units) {
+    _drawStudio(samples, s, units, style) {
+        const { turnCardPlate, etaPillPlate, speedPlate, speedFontStyle, turnCardAlign } = style || {};
         const guide = { kind: 'turn', dir: 'RIGHT', road: tr('Example road'), dist: '300', unit: 'm' };
         const count = samples.length;
         for (let i = 0; i < Math.max(count, this._studioCount || 0); i++) {
@@ -3452,14 +3453,14 @@ class OverlayRenderer {
             const layer = this._ensureOrLocal(name, Object.assign({ target: item.target, z: 24, visible: true }, item.rect));
             if (!layer) continue;
             const cv = layer.cv, kind = item.kind;
-            const key = [kind, item.live, s.turnCardTextOffsetX, s.turnCardAlign, s.turnCardScale,
-                s.turnCardPlate, s.etaPillPlate, s.etaPillScale, s.speedPlate, s.speedFontStyle,
+            const key = [kind, item.live, s.turnCardTextOffsetX, turnCardAlign, s.turnCardScale,
+                turnCardPlate, etaPillPlate, s.etaPillScale, speedPlate, speedFontStyle, s.speedScale,
                 units.distUnit, getLanguage()].join('|');
             if (layer._studioKey === key) continue;
             cv.clear(COL.clear);
             if (!item.live) {
                 if (kind === 'turn') this._paintClusterTurnCard(cv, guide, units, turnCardPlate,
-                    scaleFactorOf(s.turnCardScale), s.turnCardAlign, s.turnCardTextOffsetX);
+                    scaleFactorOf(s.turnCardScale), turnCardAlign, s.turnCardTextOffsetX);
                 if (kind === 'eta') this._paintClusterEtaPill(cv, { text: '18:36', remainSec: 1560, remainMeters: 18500 },
                     units, etaPillPlate, scaleFactorOf(s.etaPillScale));
                 if (kind === 'speed') this._paintClusterSpeed(cv, formatSpeed(0, units, 0), true,
