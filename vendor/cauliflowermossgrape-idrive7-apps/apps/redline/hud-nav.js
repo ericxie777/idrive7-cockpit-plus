@@ -217,24 +217,100 @@ function arrowPath(cv, path, X, Y, s, W, col) {
     cv.triangle([[bx, by], [qx - uy * HW, qy + ux * HW], [qx + uy * HW, qy - ux * HW]], col);
 }
 
+// Panel-only geometric arrows. The HUD retains its historical round-cap path.
+// These three outlines use the approved flat-tail silhouette at a 72-unit height.
+const PANEL_STRAIGHT = [[0,-36],[18,-8],[7,-8],[7,36],[-7,36],[-7,-8],[-18,-8]];
+const PANEL_RIGHT = [[31,-18],[4,-36],[4,-25],[-17,-25],[-21,-24],[-24,-21],[-25,-17],[-25,36],[-11,36],[-11,-11],[4,-11],[4,0]];
+function panelPolygon(cv, p, col) {
+    // Convex is not sufficient for the concave tail/head outline. Sample its union
+    // once, avoiding antialias seams where a shaft meets an arrowhead.
+    const xs = p.map(v => v[0]), ys = p.map(v => v[1]);
+    const x0 = Math.max(0, Math.floor(Math.min.apply(null, xs)));
+    const x1 = Math.min(cv.w, Math.ceil(Math.max.apply(null, xs)));
+    const y0 = Math.max(0, Math.floor(Math.min.apply(null, ys)));
+    const y1 = Math.min(cv.h, Math.ceil(Math.max.apply(null, ys)));
+    for (let y = y0; y < y1; ++y) for (let x = x0; x < x1; ++x) {
+        let hits = 0;
+        for (let sy = 0; sy < 4; ++sy) for (let sx = 0; sx < 4; ++sx) {
+            const px = x + (sx + .5) / 4, py = y + (sy + .5) / 4;
+            let inside = false;
+            for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+                const a = p[i], b = p[j];
+                if ((a[1] > py) !== (b[1] > py) && px < (b[0]-a[0])*(py-a[1])/(b[1]-a[1])+a[0]) inside = !inside;
+            }
+            if (inside) ++hits;
+        }
+        if (hits) cv.fillRect(x,y,1,1,[col[0],col[1],col[2],Math.round((col[3] == null ? 255 : col[3])*hits/16)]);
+    }
+}
+function panelFlatStroke(cv, pts, width, col) {
+    const r = width / 2;
+    for (let i = 1; i < pts.length; i++) {
+        const a = pts[i-1], b = pts[i], dx = b[0]-a[0], dy = b[1]-a[1];
+        const len = Math.sqrt(dx*dx+dy*dy);
+        if (len < .001) continue;
+        const nx = -dy*r/len, ny = dx*r/len;
+        cv.convex([[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],[b[0]-nx,b[1]-ny],[a[0]-nx,a[1]-ny]],col);
+        // Only interior joins have a radius; neither end has a round cap.
+        if (i < pts.length-1) cv.circle(b[0],b[1],r,col);
+    }
+}
+function panelArrowPath(cv, path, X, Y, s, W, col, headScale) {
+    const pts = path.map(p => [X(p),Y(p)]), b = pts[pts.length-1], a = pts[pts.length-2];
+    const dx=b[0]-a[0], dy=b[1]-a[1], len=Math.sqrt(dx*dx+dy*dy);
+    if (len < .001) return;
+    const ux=dx/len, uy=dy/len, hs=headScale || 1;
+    const L=Math.min(27*s*hs,len*.96), HW=Math.min(18*s*hs,Math.max(W*.8,L*.80));
+    const qx=b[0]-ux*L, qy=b[1]-uy*L;
+    // Small overlap is intentional; no visible seam at the arrowhead base.
+    const shaftEnd=[qx+ux*Math.min(1,W*.2),qy+uy*Math.min(1,W*.2)];
+    pts[pts.length-1]=shaftEnd;
+    panelFlatStroke(cv,pts,W,col);
+    cv.triangle([b,[qx-uy*HW,qy+ux*HW],[qx+uy*HW,qy-ux*HW]],col);
+}
+function drawPanelDirection(cv, dir, cx, cy, s, col) {
+    const d=String(dir||''), mir=SIDE(d);
+    let points=null;
+    if (d === 'STRAIGHT_ON') points=PANEL_STRAIGHT;
+    else if (d === 'LEFT' || d === 'RIGHT') points=PANEL_RIGHT;
+    if (points) {
+        panelPolygon(cv,points.map(p=>[cx+p[0]*mir*s,cy+p[1]*s]),col);
+        return true;
+    }
+    let path, mirror=mir;
+    if (/UTURN|U_TURN/.test(d)) {
+        path=[[16,36],[16,-12]];
+        for(let i=1;i<=16;i++){const a=i*Math.PI/16;path.push([16*Math.cos(a),-12-16*Math.sin(a)]);}
+        path.push([-16,36]); mirror=-mir;
+    } else if (/SLIGHT/.test(d)) path=[[-12,36],[-12,0],[24,-34]];
+    else if (/HARD|SHARP/.test(d)) path=[[-17,36],[-17,-24],[-9,-24],[27,12]];
+    else return false;
+    const X=p=>cx+p[0]*mirror*s, Y=p=>cy+p[1]*s;
+    panelArrowPath(cv,path,X,Y,s,14*s,col,1);
+    return true;
+}
+
 /**
  * The arrow for m, centred at cx, cy, s: scale (1 = an 80 px box). col: bright, dim: the roads not taken.
  * Draws nothing for null.
  */
-function drawArrow(cv, m, cx, cy, s, col, dim) {
+function drawArrow(cv, m, cx, cy, s, col, dim, opts) {
     if (!m) return;
-    const W = 12 * s;
-    if (m.kind === 'roundabout') { drawRoundabout(cv, m, cx, cy, s, col, dim); return; }
+    const bold = opts && opts.panelBold;
+    const W = (bold ? 14 : 12) * s;
+    if (m.kind === 'roundabout') { drawRoundabout(cv, m, cx, cy, s, col, dim, bold); return; }
     if (m.kind === 'destination') { if (m.flag === false) drawStop(cv, m, cx, cy, s, col); else drawFlag(cv, m, cx, cy, s, col, dim); return; }
     if (m.kind === 'transport') { drawTransport(cv, m, cx, cy, s, col, dim); return; }
     const sh = shapeOf(m);
     // follow the route: a dot in a ring
     if (!sh.path) { cv.circle(cx, cy, 10 * s, col); cv.arc(cx, cy, 17 * s, 21 * s, 0, 360, dim); return; }
+    if (bold && m.kind === 'turn' && !sh.dim && !sh.cut && drawPanelDirection(cv, m.dir, cx, cy, s, col)) return;
     const X = (p) => cx + p[0] * sh.mir * s, Y = (p) => cy + p[1] * s;
-    const dims = () => (sh.dim || []).forEach((p) => stroke(cv, p, X, Y, W * 0.8, dim));
+    const dims = () => (sh.dim || []).forEach((p) => bold ? panelFlatStroke(cv, p.map(q => [X(q),Y(q)]), W * .8, dim) : stroke(cv, p, X, Y, W * 0.8, dim));
     // an underpass: the bright road first, broken where the dim road passes over it
     if (!sh.cut) dims();
-    arrowPath(cv, rounded(sh.path, sh.round), X, Y, s, W, col);
+    if (bold) panelArrowPath(cv, rounded(sh.path, sh.round ? Math.min(sh.round,5) : 0), X, Y, s, W, col,1);
+    else arrowPath(cv, rounded(sh.path, sh.round), X, Y, s, W, col);
     if (sh.cut) { cv.fillRect(cx + sh.cut[0] * s, cy + sh.cut[1] * s, sh.cut[2] * s, sh.cut[3] * s, [0, 0, 0, 255]); dims(); }
 }
 
@@ -296,11 +372,20 @@ function roundaboutGeom(m) {
     else path.push(pt(ang(P.tOut), R + 5), pt(ang(P.tOut), reach));
     return { c: c, R: R, path: path, tip: path[path.length - 1], back: P.back };
 }
-function drawRoundabout(cv, m, cx, cy, s, col, dim) {
-    const G = roundaboutGeom(m), W = 9 * s;
+function drawRoundabout(cv, m, cx, cy, s, col, dim, bold) {
+    const G = roundaboutGeom(m), W = (bold ? 10.5 : 9) * s;
     const X = (p) => cx + p[0] * s, Y = (p) => cy + p[1] * s;
     cv.arc(X(G.c), Y(G.c), (G.R - 4) * s, (G.R + 4) * s, 0, 360, dim);
-    arrowPath(cv, G.path, X, Y, s * RB_HEAD_S, W, col);
+    if (bold) {
+        // The returning exit needs enough straight run for the full triangular head.
+        // Leave the original HUD roundabout geometry unchanged.
+        if (G.back) {
+            G.path[0][1] = 35;
+            G.path[G.path.length - 1][1] = 38;
+        }
+        panelArrowPath(cv,G.path,X,Y,s,W,col,RB_HEAD_S);
+    }
+    else arrowPath(cv, G.path, X, Y, s * RB_HEAD_S, W, col);
     if (isNum(m.exit) && s >= 0.5) cv.text(String(m.exit), X(G.c), Y(G.c) + 6.5 * s, 18 * s, col, { align: 'center', font: 'bold', literal: true });
 }
 
@@ -544,4 +629,4 @@ const TURN_DIRECTIONS = ['STRAIGHT_ON', 'SLIGHT_LEFT', 'LEFT', 'HARD_LEFT', 'UTU
 const SAMPLE = { kind: 'turn', dir: 'STRAIGHT_ON', dist: '700', unit: 'm', road: 'Example Road',
         lanes: { lanes: [{ follow: 'STRAIGHT_ON', others: [], hi: true, info: 'NONE' }, { follow: 'STRAIGHT_ON', others: [], hi: true, info: 'NONE' }, { follow: 'NONE', others: ['RIGHT'], hi: false, info: 'NONE' }], rec: 1, markers: ['SOLID', 'DASHED', 'DASHED', 'SOLID'] } };
 
-module.exports = { wrap, gapText, roundaboutPlan, roundaboutGeom, laneWindow, laneW, HEAD_RUN, drawLaneArrows, drawNav, drawArrow, navKey, foldText, shapeOf, exitAngleOf, SAMPLE, NW, NH, TURN_DIRECTIONS };
+module.exports = { wrap, gapText, roundaboutPlan, roundaboutGeom, laneWindow, laneW, HEAD_RUN, drawLaneArrows, drawNav, drawArrow, drawPanelDirection, panelArrowPath, navKey, foldText, shapeOf, exitAngleOf, SAMPLE, NW, NH, TURN_DIRECTIONS };

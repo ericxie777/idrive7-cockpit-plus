@@ -16,6 +16,8 @@ const { t: tr, getLanguage } = require('./kit/i18n');
 const { localizeNavDistanceUnit, localizeNavDistanceText } = require('./units');
 const {
     drawArrow,
+    drawPanelDirection,
+    panelArrowPath,
     laneWindow,
     shapeOf,
     roundaboutGeom,
@@ -157,7 +159,7 @@ function liftComboDim(dim) {
     return [Math.max(c[0], 178), Math.max(c[1], 192), Math.max(c[2], 210), Math.max(c[3], 185)];
 }
 
-function drawBoldLaneArrows(cv, lane, cx, cy, cellW, cellH, col, dim, dimCombo) {
+function drawBoldLaneArrows(cv, lane, cx, cy, cellW, cellH, col, dim, dimCombo, compact) {
     const s = Math.min(cellH / 78, cellW / 60);
     const W = Math.max(2.6, 12.8 * s);
     if (lane.info === 'ELLIPSIS') {
@@ -185,11 +187,14 @@ function drawBoldLaneArrows(cv, lane, cx, cy, cellW, cellH, col, dim, dimCombo) 
 
     const one = (d, c) => {
         if (!d || d === 'NONE' || LANE_TURN_DIRECTIONS.indexOf(d) < 0) return;
+        if (compact && !isMulti && drawPanelDirection(cv, d, cx, cy, Math.min(cellH / 72, cellW / 64), c)) return;
         const g = laneGlyphSpec(d, hasStraight, stemX, isMulti, hasUturn);
         const X = (p) => cx + p[0] * g.mir * s;
         const Y = (p) => cy + p[1] * (cellH / 78);
-        const pts = g.round ? roundLanePath(g.path, g.round, 15 * (g.head || 1)) : g.path;
-        drawLaneArrowPath(cv, pts, X, Y, s, W * (g.widthScale || 1), c, g.head || 1);
+        const head = g.head || 1;
+        const pts = g.round ? roundLanePath(g.path, compact ? Math.min(g.round,4) : g.round, 15 * head) : g.path;
+        if (compact) panelArrowPath(cv, pts, X, Y, s, 14*s*(g.widthScale || 1), c, head);
+        else drawLaneArrowPath(cv, pts, X, Y, s, W * (g.widthScale || 1), c, head);
     };
 
     others.forEach((d) => one(d, otherCol));
@@ -403,7 +408,7 @@ function drawLaneRow(cv, L, cx, cy, col, dim, accent, opts) {
         if (ln.info === 'HOV' && !hasArrows) {
             drawHovDiamond(cv, lcx, cy, hovS, ln.hi ? cCol : cDim);
         } else {
-            drawBoldLaneArrows(cv, ln, lcx, cy, w, h, cCol, cDim, cDimCombo);
+            drawBoldLaneArrows(cv, ln, lcx, cy, w, h, cCol, cDim, cDimCombo, o.compactArrows);
         }
         if (ulAlpha > 0.05 && ln.hi && ln.info !== 'BLOCKED') {
             cv.fillRect(Math.round(x + i * w + 4), Math.round(y0 + h + 3), Math.max(4, Math.round(w - 8)), 3, cAcc);
@@ -1005,6 +1010,23 @@ function canDrawCidRow(lanes, src, wide) {
             l.follows.concat(l.others).every(d => LANE_TURN_DIRECTIONS.indexOf(d) >= 0));
 }
 
+// Native protocol lanes include explicit highlight flags (a non-highlighted
+// lane can still have directionsToFollow). Do not use the CID classifier's
+// stricter highlight invariant and never guess missing/unknown directions.
+function canDrawNativeRow(row) {
+    const lanes = row && row.lanes;
+    if (!Array.isArray(lanes) || lanes.length < 1 || lanes.length > 8) return false;
+    const special = ['HOV', 'BLOCKED', 'ELLIPSIS'];
+    return lanes.some(l => l && ((l.follows || []).length || (l.others || []).length)) &&
+        lanes.every(l => {
+            if (!l || typeof l.hi !== 'boolean' || !Array.isArray(l.follows) || !Array.isArray(l.others)) return false;
+            if (l.info && l.info !== 'NONE' && special.indexOf(l.info) < 0) return false;
+            const directions = l.follows.concat(l.others);
+            return (directions.length > 0 || special.indexOf(l.info) >= 0) &&
+                directions.every(d => LANE_TURN_DIRECTIONS.indexOf(d) >= 0);
+        });
+}
+
 function drawHudLaneLayer(cv, row, opts) {
     cv.clear([0, 0, 0, 0]);
     if (opts && typeof opts.paintBackground === 'function') {
@@ -1021,7 +1043,7 @@ function drawHudLaneLayer(cv, row, opts) {
             row.next, row.anim, 16, cv.h - 30);
     } else {
         drawLaneRow(cv, row, mid, Math.round(compact ? cv.h / 2 : (cv.h - 6) / 2), col, dim, LANE_UNDERLINE,
-            { maxW: cv.w - 20, cellMaxW: compact ? 39 : 42, h: compact ? Math.max(16, Math.min(38, Math.round(cv.h * 28 / 44), cv.h - 8)) : Math.max(16, Math.min(38, cv.h - 14)), alpha: 1, underlineAlpha: compact ? 0 : 1, compactArrows: compact });
+            { maxW: cv.w - 20, cellMaxW: compact ? 39 : 42, h: compact ? Math.max(16, Math.min(38, Math.round(cv.h * 30 / 44), cv.h - 8)) : Math.max(16, Math.min(38, cv.h - 14)), alpha: 1, underlineAlpha: compact ? 0 : 1, compactArrows: compact });
     }
 }
 
@@ -1126,7 +1148,7 @@ module.exports = {
     measureRoadShield,
     drawHudNav,
     drawArrow,
-    drawLaneRow, drawHudLaneLayer, canDrawCidRow,
+    drawLaneRow, drawHudLaneLayer, canDrawCidRow, canDrawNativeRow,
     laneWindow,
     hudRoadKey,
     hudNavKey,

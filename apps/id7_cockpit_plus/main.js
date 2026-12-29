@@ -363,8 +363,7 @@ function isStationaryForDemo(tel) {
                 if (expSt && (expSt.active || expSt.busy)) diagRecorder.stopExportServer();
             }
             // Allow active CarPlay/AA route capture even while parked in P (0% CPU whenever no route is active or car is sleeping)
-            const wantGlassTheme = cluster && ['turnCardPlate','etaPillPlate','speedPlate'].some(k => settings.get(k) === 'ios_glass');
-            const wantDaemon = Boolean(appOn && isProjNav && !sleeping && !cockpitMenuForeground && (wantCidJunc || wantCidLane || wantGlassTheme));
+            const wantDaemon = Boolean(appOn && isProjNav && !sleeping && !cockpitMenuForeground && (wantCidJunc || wantCidLane));
             visionClient.updateControl({
                 active: wantDaemon,
                 screenOwner: hn && hn.screenOwner,

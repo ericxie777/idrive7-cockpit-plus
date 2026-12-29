@@ -1,6 +1,31 @@
-# Eric Cockpit+ for BMW iDrive 7
+# Eric Cockpit+ · 个性化分支
 
-这是 [Hyperionism / idrive7-cockpit-plus](https://github.com/Hyperionism/idrive7-cockpit-plus) 的个人修改版，由 [ericxie777](https://github.com/ericxie777) 维护。原项目由 Hyperionism（国境线）开发。本项目跟随上游稳定版本，主要调整仪表显示细节，使导航信息协调于 CarPlay 地图，同时保留 BMW 原厂仪表风格。
+基于 [Hyperionism / idrive7-cockpit-plus](https://github.com/Hyperionism/idrive7-cockpit-plus) 的个人分叉，由 [ericxie777](https://github.com/ericxie777) 维护。面向 BMW iDrive 7，以协调 CarPlay 地图与仪表显示为目标，专注导航卡片、车道指引、字体及背景的个性化优化，跟随上游稳定版本，尽量复用未修改的底层组件。
+
+[English](README_EN.md)
+
+## r4 功能预览
+
+导航仅保留长主卡；有有效车道数据时，同宽副卡在主卡下方出现，车道提示结束后收起。r4 的 iOS27 Glass 使用固定的半透明烟灰色材质，降低边缘高光和玻璃效果，白天、夜间地图均保持白色文字和深色背景；右侧媒体、行程、胎压等模块保持无玻璃背景。
+
+| 白天地图 | 夜间地图 |
+| --- | --- |
+| ![白天导航主卡与车道副卡](docs/images/eric/nav-day.png) | ![夜间导航主卡与车道副卡](docs/images/eric/nav-night.png) |
+
+![全屏地图中的导航、车道、ETA 与数字车速卡片](docs/images/eric/fullview-day.png)
+
+![可选 M 标识：未导航、白天导航及夜间导航](docs/images/eric/m-badge-preview.png)
+
+*以上为使用项目渲染代码与模拟地图、车辆及导航数据生成的软件预览，并非实车照片。*
+
+### r4 功能摘要
+
+- 统一深色玻璃背景，取消自动日夜换色，保留其他背景选项。
+- 缩小主副卡间距，统一导航及车道箭头的几何风格、增强可读性。
+- 统一底部车辆信息、车速下方信息及多媒体多行信息的字体与配色。
+- 全屏地图支持将有效的原生车道数据重绘为同样的副卡，优先使用原生数据；高德视觉识别仍可作为回退路径。新增独立开关。百度、Apple Maps、Google Maps 等的实际表现取决于车机接收到的数据，仍待逐一实车验证。
+- 新增 M 标识（默认关闭），按实车参考照片本地矢量重绘金属渐变、字形及轻微倒角，固定于仪表顶部中央；导航卡出现时保留在背景下方，适合无实体感应器的车型。位置基于参考图估算，待实车校准。
+- 保留非全屏地图及 HUD 原车道处理方式，不改实景路口图识别。
 
 ## 安装与更新
 
@@ -20,6 +45,20 @@
 ## Eric 版本修改记录
 
 <!-- eric-release-log:start -->
+### eric-v0.10.6-r4 · 2026-12-29
+
+基于 Hyperionism v0.10.6；MGU Store 安装版本 0.10.604；FullView Companion 1.2.26（不变）。
+
+- iOS27 Glass 统一使用更通透的深色烟灰背景，弱化高光与折射效果，不再自动切换日夜颜色；保留其他背景选项。
+- 导航主副卡间距缩至 2 px，统一转向和车道箭头，改进可读性；保留现有数字车速布局。
+- 统一底部车辆信息、车速下方信息及多媒体多行信息的字体和配色。
+- FullView 优先使用有效原生车道数据重绘副卡，高德视觉识别可回退；其他地图实际表现仍须实车验证。保留 HUD 和非全屏原车道处理，未修改实景路口图识别。
+- 新增可选 M 标识（默认关闭），固定在仪表顶部中央，导航时位于背景下方；位置基于参考照片估算，待实车标定。
+- 修正电池诊断异步测试及车道触发、间距断言。发布前必须通过完整 GitHub Actions 测试。沿用已校验的三个上游组件包。
+- 地图投影区域保持不变。
+
+[发行包与说明](https://github.com/ericxie777/idrive7-cockpit-plus/releases/tag/eric-v0.10.6-r4)
+
 ### eric-v0.10.6-r3 · 2026-12-28
 
 基于 Hyperionism v0.10.6；MGU Store 安装版本 0.10.603；配套 FullView Companion 1.2.26。

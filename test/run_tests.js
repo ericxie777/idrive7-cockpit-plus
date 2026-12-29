@@ -1064,8 +1064,13 @@ function inBox(x, y, box) {
             hu.feed('de.bmw.infotainment.vehicle.CDS', 'statusEngineSpeed2', { actualValueRPMEngineCrankshaft: 0 });
             hu.feed('de.bmw.infrastructure.VehicleInformation', 'statusGearboxDrive', { statusActualGearDrive: 'G5', statusActualStageDrive: 'D' });
             hu.feed('de.bmw.infotainment.vehicle.CDS', 'statusEngineTemperature', { temperatureEngineDrive: 74 + 48, temperatureEngineOilDrive: 52 + 48 });
-            await wait(620);
-            assert(cellsUpdated.DIAG_BATTERY.Text2ndRow.indexOf('74.0%') >= 0, 'DIAG_BATTERY must show live 74.0% SoC');
+            // IPC polls every 500ms; UI ticks every 250ms. Check the actual
+            // condition rather than assuming a particular timer phase.
+            const socDeadline = Date.now() + 2000;
+            const readSocRow = () => (cellsUpdated.DIAG_BATTERY || {}).Text2ndRow || '';
+            while (readSocRow().indexOf('74.0%') < 0 && Date.now() < socDeadline) await wait(25);
+            assert(readSocRow().indexOf('74.0%') >= 0,
+                'DIAG_BATTERY must show live 74.0% SoC within 2s; last row: ' + readSocRow());
             assert.strictEqual(errors.length, 0, 'runtime interactions must produce zero errors: ' + errors.join('; '));
         } finally {
             if (hu.ctx && typeof hu.ctx.stop === 'function') hu.ctx.stop();
@@ -3325,7 +3330,9 @@ function inBox(x, y, box) {
         assert(countOpaque(r.layers.eta_pill.cv) > 200, 'eta_pill must render CJK arrival ETA');
         assert(countOpaque(r.layers.speed.cv) > 150, 'speed overlay must render digits');
 
-        // 2. Feed maneuver at 600m -> still > 350m threshold -> turn card stays hidden; HUD lanes + nav still render cleanly!
+        // 2. At 600m, a genuine native lane row may trigger matching
+        // primary/secondary cards ahead of the ordinary 350m threshold.
+        // Also verify that the threshold still applies without a drawable row.
         nt.feedEvents({
             GuidanceEventListError: 'NO_ERROR',
             viewContent: [{ eventsInView: [{ intersection: { direction: 'LEFT', formattedDistance: { distance: '600', unit: 'METER' }, description: { elements: [{ text: '\u4e2d\u5c71\u4e1c\u4e00\u8def' }] } } }] }],
@@ -3335,13 +3342,33 @@ function inBox(x, y, box) {
         assert.strictEqual(model.telemetry.hudNav.guide, 'CAR_PLAY');
         assert.strictEqual(model.telemetry.hudNav.show.dir, 'LEFT');
         assert.strictEqual(model.telemetry.hudNav.show.road, '\u4e2d\u5c71\u4e1c\u4e00\u8def');
+        const liveLaneNav = model.telemetry.hudNav;
+        assert.strictEqual(liveLaneNav.routeEverHadNativeLanes, true);
+        assert.strictEqual(liveLaneNav.hasLanes, true);
+        const rLane = new OverlayRenderer({ allowPanel: true, layoutPath, crStatusPath: crFile, wazeStatusPath: wazeFile });
+        try {
+            rLane.render(model, settings, 1550);
+            assert(rLane.layers.guidance_turn_card && rLane.layers.guidance_turn_card.visible, 'valid native lanes may trigger turn card at 600m');
+            assert(rLane.layers.cluster_cid_lane && rLane.layers.cluster_cid_lane.visible, 'native lane sub-card must show with primary card');
+            assert.strictEqual(rLane.layers.cluster_cid_lane.rect.y,
+                rLane.layers.guidance_turn_card.rect.y + rLane.layers.guidance_turn_card.rect.h + 2);
+            assert.strictEqual(rLane.layers.hud_nav.visible, true, 'HUD vector nav & lanes must stay active');
+        } finally { rLane.close(); }
+
+        // Keep the original renderer independent of the earlier hold timer:
+        // explicitly verify no lane guidance and opt-out at the same distance.
+        model.telemetry.hudNav = Object.assign({}, liveLaneNav, { hasLanes: false, lanes: null,
+            show: Object.assign({}, liveLaneNav.show, { lanes: null }) });
         r.render(model, settings, 1550);
-        assert(!r.layers.guidance_turn_card || !r.layers.guidance_turn_card.visible, 'turn card at 600m must not appear before 350m trigger');
+        assert(!r.layers.guidance_turn_card || !r.layers.guidance_turn_card.visible, 'without lanes turn card at 600m must respect 350m trigger');
+        model.telemetry.hudNav = liveLaneNav;
+        r.render(model, Object.assign({}, settings, { clusterNativeLaneRedraw: false }), 1560);
+        assert(!r.layers.guidance_turn_card || !r.layers.guidance_turn_card.visible, 'native lane redraw opt-out must respect trigger');
         assert.strictEqual(r.layers.hud_nav.visible, true, 'HUD vector nav & lanes must stay active');
 
         // 3. Distance drops to 220m <= 350m -> iOS turn card triggers cleanly in 5AU top-center pocket (760, 18)!
         nt.feedField('guidance', 'nextIntersection', { distance: { distance: '220', unit: 'METER' } }, 2000);
-        model.telemetry.hudNav = nt.snapshot(wallNow + 800, 2050, 480);
+        model.telemetry.hudNav = Object.assign({}, nt.snapshot(wallNow + 800, 2050, 480), { hasLanes: false, lanes: null });
         r.render(model, settings, 2050);
         assert.strictEqual(r.layers.guidance_turn_card.visible, true, 'turn card must trigger at 220m <= 350m');
         const tc = r.layers.guidance_turn_card;
@@ -3365,7 +3392,7 @@ function inBox(x, y, box) {
 
         // 4. Hysteresis (2.5s hold) and clean hide on route cancel (never stuck on '--:--'!)
         nt.feedField('guidance', 'nextIntersection', { distance: { distance: '520', unit: 'METER' } }, 2400);
-        model.telemetry.hudNav = nt.snapshot(wallNow + 1200, 2450, 480);
+        model.telemetry.hudNav = Object.assign({}, nt.snapshot(wallNow + 1200, 2450, 480), { hasLanes: false, lanes: null });
         r.render(model, settings, 2450);
         assert.strictEqual(r.layers.guidance_turn_card.visible, true, 'turn card must hold inside 2.5s dismiss hysteresis');
 
@@ -6206,7 +6233,7 @@ function inBox(x, y, box) {
         // Transient same-width sub-card follows the main maneuver and disappears when vision clears.
         const { OverlayRenderer, CLUSTER_CID_LANE_BASE, TURN_CARD_BASE } = require(path.join(APP_DIR, 'overlay_renderer'));
         const { buildDemoLaneRgba } = require(path.join(APP_DIR, 'cid_vision_client'));
-        assert.deepStrictEqual(CLUSTER_CID_LANE_BASE, { x: TURN_CARD_BASE.x, y: TURN_CARD_BASE.y + TURN_CARD_BASE.h + 4, w: TURN_CARD_BASE.w, h: 44 });
+        assert.deepStrictEqual(CLUSTER_CID_LANE_BASE, { x: TURN_CARD_BASE.x, y: TURN_CARD_BASE.y + TURN_CARD_BASE.h + 2, w: TURN_CARD_BASE.w, h: 44 });
         const rLane = new OverlayRenderer({ allowPanel: true });
         const laneModel = {
             units: unitsMod.METRIC_PRESET,
@@ -6224,7 +6251,7 @@ function inBox(x, y, box) {
             const main = rLane.layers.guidance_turn_card.rect, lane = rLane.layers.cluster_cid_lane.rect;
             assert.strictEqual(lane.x, main.x);
             assert.strictEqual(lane.w, main.w);
-            assert.strictEqual(lane.y, main.y + main.h + 4);
+            assert.strictEqual(lane.y, main.y + main.h + 2);
         };
         checkAttached();
         const c = rLane.layers.cluster_cid_lane.cv;
@@ -7951,9 +7978,9 @@ function inBox(x, y, box) {
         const sentEv = navMod.decodeEvent({ intersection: { direction: 'LEFT', formattedDistance: { distance: '700', unit: 'METER', rawDistance: 1 } } });
         assert.strictEqual(sentEv.rawMeters, null, 'rawDistance=1 with 700m text must be discarded as sentinel');
 
-        // 2. Enlarged default cluster CID lane bar (312x72 at y=546), GEAR_WIN clamp & FullView host throttle/sleep
+        // 2. Attached lane sub-card with 2px separation, GEAR_WIN clamp & FullView host throttle/sleep
         const ovMod = require(path.join(APP_DIR, 'overlay_renderer'));
-        assert.deepStrictEqual(ovMod.CLUSTER_CID_LANE_BASE, { x: 760, y: 132, w: 400, h: 44 }, 'Lane sub-card must follow the 400×110 primary card');
+        assert.deepStrictEqual(ovMod.CLUSTER_CID_LANE_BASE, { x: 760, y: 130, w: 400, h: 44 }, 'Lane sub-card must follow the 400×110 primary card with a 2px gap');
         let hostCalls = 0;
         class FakeCrHost extends EventEmitter {
             constructor() { super(); this.targets = 'map:1088x480,panel:1920x720'; this.hostLayers = true; this.hostMask = true; }
@@ -8796,10 +8823,10 @@ function inBox(x, y, box) {
         assert.strictEqual(mg.visible, true, 'offline-changed GPU marquee must reveal once drained');
         rReal.close();
 
-        // 8. app.json must keep default 192 MB budget (no memoryKB override), brakeIndicator default 'off', and synced 0.10.603 / 1.2.26 / 2.9.15 versions
+        // 8. app.json must keep default 192 MB budget (no memoryKB override), brakeIndicator default 'off', and synced 0.10.604 / 1.2.26 / 2.9.15 versions
         const appSpec2 = JSON.parse(fs.readFileSync(path.join(APP_DIR, 'app.json'), 'utf8'));
         assert.strictEqual(appSpec2.memoryKB, undefined, 'app.json must NOT set memoryKB override');
-        assert.strictEqual(appSpec2.version, '0.10.603', 'app.json version must be 0.10.603');
+        assert.strictEqual(appSpec2.version, '0.10.604', 'app.json version must be 0.10.604');
         assert.strictEqual(appSpec2.requires['cockpit-fullview'], '1.2.26', 'app.json must require cockpit-fullview 1.2.26');
         assert.strictEqual(appSpec2.requires['waze-on-cluster'], '2.9.15', 'app.json must require waze-on-cluster 2.9.15');
         const brakeItem = appSpec2.settings.find((it) => it && it.key === 'brakeIndicator');
