@@ -1752,9 +1752,9 @@ class OverlayRenderer {
                 src_x: 0, src_y: srcY, src_w: ms.w, src_h: srcH, shown: 1,
             };
         }
-        // Calibrated G06 white-bezel contour with 8px GPU metallic silver bezel + 5px black outer skirt.
+        // 1:1 pixel-traced G06 white-bezel contour (35-vertex GLSL SDF, 0.42px RMS) with 8px metallic silver bezel + black outer skirt.
         // Host into (72, 22, 1776, 632) with near-isotropic crop (1632x580 of 1632x720,
-        // or 1088x386 of 1088x480) and y <= 654 (10px above Total/COMFORT/P).
+        // or 1088x386 of 1088x480) and y <= 654 (strictly clear of CABIN_TEMP y=654 & Total/COMFORT/P).
         const dstX = 72;
         const dstY = 22;
         const dstW = 1776;

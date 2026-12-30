@@ -16,7 +16,7 @@ const path = require('path');
 const UPSTREAM_PINS = {
   idriveAppsRepo: 'robertnisipeanu/idrive-apps',
   idriveAppsCommit: '2cafdd61153b2b285aa34c2ba6c79347f2b53926',
-  clusterRenderVersion: '2.9.18',
+  clusterRenderVersion: '2.9.19',
   wazeOnClusterVersion: '2.9.19',
   robertnWazeAppVersion: '0.7.1'
 };
@@ -76,6 +76,56 @@ const MASK_VIDEO_SHADERS_CPP = [
   '    float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);',
   '    return mix(b, a, h) - k * h * (1.0 - h);',
   '}',
+  'void seg_g06(vec2 p, vec2 a, vec2 b, inout float md2, inout float ins) {',
+  '    vec2 e = b - a;',
+  '    vec2 w = p - a;',
+  '    float t = clamp(dot(w, e) / max(dot(e, e), 0.0001), 0.0, 1.0);',
+  '    vec2 d = w - e * t;',
+  '    md2 = min(md2, dot(d, d));',
+  '    if ((a.y > p.y) != (b.y > p.y)) {',
+  '        float xc = a.x + (p.y - a.y) * e.x / e.y;',
+  '        if (p.x < xc) ins = -ins;',
+  '    }',
+  '}',
+  'float g06_bezel_sdf(vec2 p) {',
+  '    float md2 = 1000000.0;',
+  '    float ins = 1.0;',
+  '    seg_g06(p, vec2(0.0, 31.0), vec2(90.0, 31.9), md2, ins);',
+  '    seg_g06(p, vec2(90.0, 31.9), vec2(180.0, 34.8), md2, ins);',
+  '    seg_g06(p, vec2(180.0, 34.8), vec2(260.0, 38.6), md2, ins);',
+  '    seg_g06(p, vec2(260.0, 38.6), vec2(370.0, 47.3), md2, ins);',
+  '    seg_g06(p, vec2(370.0, 47.3), vec2(500.0, 61.1), md2, ins);',
+  '    seg_g06(p, vec2(500.0, 61.1), vec2(560.0, 71.2), md2, ins);',
+  '    seg_g06(p, vec2(560.0, 71.2), vec2(616.1, 85.0), md2, ins);',
+  '    seg_g06(p, vec2(616.1, 85.0), vec2(641.7, 95.0), md2, ins);',
+  '    seg_g06(p, vec2(641.7, 95.0), vec2(661.2, 105.0), md2, ins);',
+  '    seg_g06(p, vec2(661.2, 105.0), vec2(690.9, 125.0), md2, ins);',
+  '    seg_g06(p, vec2(690.9, 125.0), vec2(726.2, 150.0), md2, ins);',
+  '    seg_g06(p, vec2(726.2, 150.0), vec2(785.6, 200.0), md2, ins);',
+  '    seg_g06(p, vec2(785.6, 200.0), vec2(827.4, 245.0), md2, ins);',
+  '    seg_g06(p, vec2(827.4, 245.0), vec2(839.4, 260.0), md2, ins);',
+  '    seg_g06(p, vec2(839.4, 260.0), vec2(852.0, 280.0), md2, ins);',
+  '    seg_g06(p, vec2(852.0, 280.0), vec2(857.4, 290.0), md2, ins);',
+  '    seg_g06(p, vec2(857.4, 290.0), vec2(866.5, 315.0), md2, ins);',
+  '    seg_g06(p, vec2(866.5, 315.0), vec2(868.8, 340.0), md2, ins);',
+  '    seg_g06(p, vec2(868.8, 340.0), vec2(865.0, 370.0), md2, ins);',
+  '    seg_g06(p, vec2(865.0, 370.0), vec2(847.0, 420.0), md2, ins);',
+  '    seg_g06(p, vec2(847.0, 420.0), vec2(827.4, 460.0), md2, ins);',
+  '    seg_g06(p, vec2(827.4, 460.0), vec2(804.7, 500.0), md2, ins);',
+  '    seg_g06(p, vec2(804.7, 500.0), vec2(775.5, 545.0), md2, ins);',
+  '    seg_g06(p, vec2(775.5, 545.0), vec2(744.8, 585.0), md2, ins);',
+  '    seg_g06(p, vec2(744.8, 585.0), vec2(726.5, 608.9), md2, ins);',
+  '    seg_g06(p, vec2(726.5, 608.9), vec2(719.0, 617.6), md2, ins);',
+  '    seg_g06(p, vec2(719.0, 617.6), vec2(710.6, 625.3), md2, ins);',
+  '    seg_g06(p, vec2(710.6, 625.3), vec2(701.3, 632.0), md2, ins);',
+  '    seg_g06(p, vec2(701.3, 632.0), vec2(691.4, 637.7), md2, ins);',
+  '    seg_g06(p, vec2(691.4, 637.7), vec2(680.8, 642.2), md2, ins);',
+  '    seg_g06(p, vec2(680.8, 642.2), vec2(669.8, 645.4), md2, ins);',
+  '    seg_g06(p, vec2(669.8, 645.4), vec2(658.6, 647.3), md2, ins);',
+  '    seg_g06(p, vec2(658.6, 647.3), vec2(647.1, 648.0), md2, ins);',
+  '    seg_g06(p, vec2(647.1, 648.0), vec2(0.0, 648.0), md2, ins);',
+  '    return ins * sqrt(md2);',
+  '}',
   'void main() {',
   '    vec2 l = v_uv * u_size;',
   '    float th = u_size.y * 1.5;',
@@ -91,19 +141,11 @@ const MASK_VIDEO_SHADERS_CPP = [
   '        float ax = abs(wx - 960.0);',
   '        float fPx = clamp(u_mask.y > 1.0 ? u_mask.y : 52.0, 28.0, 160.0);',
   '        if (u_mask.x > 3.5) {',
-  '            if (ax < 500.0 && wy > 80.0 && wy < 614.0) {',
+  '            if (ax < 540.0 && wy > 80.0 && wy < 625.0) {',
   '                ma = 1.0;',
   '            } else {',
-  '                float topY = 29.5 + 0.00012618 * ax * ax;',
-  '                float dTop = 0.00025236 * ax;',
-  '                float sdTop = (topY - wy) / sqrt(1.0 + dTop * dTop);',
-  '                float sdUp = (ax - 761.0) * 0.68013 + (wy - 180.0) * (-0.73309);',
-  '                float sdLo = (ax - 818.5) * 0.86173 + (wy - 474.3253) * 0.50736;',
-  '                float sdBot = wy - 645.0;',
-  '                float sd = -smin_m(-sdTop, -sdUp, 70.0271);',
-  '                sd = -smin_m(-sd, -sdLo, 131.0954);',
-  '                sd = -smin_m(-sd, -sdBot, 89.9769);',
-  '                ma = 1.0 - smoothstep(8.2, 9.6, sd);',
+  '                float sd = g06_bezel_sdf(vec2(ax, wy));',
+  '                ma = 1.0 - smoothstep(8.4, 9.8, sd);',
   '                float bezelIn = smoothstep(-4.4, -3.2, sd);',
   '                float outerBlack = smoothstep(3.2, 4.4, sd);',
   '                if (bezelIn > 0.001 && ma > 0.001) {',
@@ -233,6 +275,56 @@ float smin_m(float a, float b, float k) {
     float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
     return mix(b, a, h) - k * h * (1.0 - h);
 }
+void seg_g06(vec2 p, vec2 a, vec2 b, inout float md2, inout float ins) {
+    vec2 e = b - a;
+    vec2 w = p - a;
+    float t = clamp(dot(w, e) / max(dot(e, e), 0.0001), 0.0, 1.0);
+    vec2 d = w - e * t;
+    md2 = min(md2, dot(d, d));
+    if ((a.y > p.y) != (b.y > p.y)) {
+        float xc = a.x + (p.y - a.y) * e.x / e.y;
+        if (p.x < xc) ins = -ins;
+    }
+}
+float g06_bezel_sdf(vec2 p) {
+    float md2 = 1000000.0;
+    float ins = 1.0;
+    seg_g06(p, vec2(0.0, 31.0), vec2(90.0, 31.9), md2, ins);
+    seg_g06(p, vec2(90.0, 31.9), vec2(180.0, 34.8), md2, ins);
+    seg_g06(p, vec2(180.0, 34.8), vec2(260.0, 38.6), md2, ins);
+    seg_g06(p, vec2(260.0, 38.6), vec2(370.0, 47.3), md2, ins);
+    seg_g06(p, vec2(370.0, 47.3), vec2(500.0, 61.1), md2, ins);
+    seg_g06(p, vec2(500.0, 61.1), vec2(560.0, 71.2), md2, ins);
+    seg_g06(p, vec2(560.0, 71.2), vec2(616.1, 85.0), md2, ins);
+    seg_g06(p, vec2(616.1, 85.0), vec2(641.7, 95.0), md2, ins);
+    seg_g06(p, vec2(641.7, 95.0), vec2(661.2, 105.0), md2, ins);
+    seg_g06(p, vec2(661.2, 105.0), vec2(690.9, 125.0), md2, ins);
+    seg_g06(p, vec2(690.9, 125.0), vec2(726.2, 150.0), md2, ins);
+    seg_g06(p, vec2(726.2, 150.0), vec2(785.6, 200.0), md2, ins);
+    seg_g06(p, vec2(785.6, 200.0), vec2(827.4, 245.0), md2, ins);
+    seg_g06(p, vec2(827.4, 245.0), vec2(839.4, 260.0), md2, ins);
+    seg_g06(p, vec2(839.4, 260.0), vec2(852.0, 280.0), md2, ins);
+    seg_g06(p, vec2(852.0, 280.0), vec2(857.4, 290.0), md2, ins);
+    seg_g06(p, vec2(857.4, 290.0), vec2(866.5, 315.0), md2, ins);
+    seg_g06(p, vec2(866.5, 315.0), vec2(868.8, 340.0), md2, ins);
+    seg_g06(p, vec2(868.8, 340.0), vec2(865.0, 370.0), md2, ins);
+    seg_g06(p, vec2(865.0, 370.0), vec2(847.0, 420.0), md2, ins);
+    seg_g06(p, vec2(847.0, 420.0), vec2(827.4, 460.0), md2, ins);
+    seg_g06(p, vec2(827.4, 460.0), vec2(804.7, 500.0), md2, ins);
+    seg_g06(p, vec2(804.7, 500.0), vec2(775.5, 545.0), md2, ins);
+    seg_g06(p, vec2(775.5, 545.0), vec2(744.8, 585.0), md2, ins);
+    seg_g06(p, vec2(744.8, 585.0), vec2(726.5, 608.9), md2, ins);
+    seg_g06(p, vec2(726.5, 608.9), vec2(719.0, 617.6), md2, ins);
+    seg_g06(p, vec2(719.0, 617.6), vec2(710.6, 625.3), md2, ins);
+    seg_g06(p, vec2(710.6, 625.3), vec2(701.3, 632.0), md2, ins);
+    seg_g06(p, vec2(701.3, 632.0), vec2(691.4, 637.7), md2, ins);
+    seg_g06(p, vec2(691.4, 637.7), vec2(680.8, 642.2), md2, ins);
+    seg_g06(p, vec2(680.8, 642.2), vec2(669.8, 645.4), md2, ins);
+    seg_g06(p, vec2(669.8, 645.4), vec2(658.6, 647.3), md2, ins);
+    seg_g06(p, vec2(658.6, 647.3), vec2(647.1, 648.0), md2, ins);
+    seg_g06(p, vec2(647.1, 648.0), vec2(0.0, 648.0), md2, ins);
+    return ins * sqrt(md2);
+}
 vec3 rgb565(float lo, float hi) {
     float v = hi * 256.0 + lo;
     float r = floor(v / 2048.0);
@@ -263,19 +355,11 @@ void main() {
         float ax = abs(wx - 960.0);
         float fPx = clamp(u_mask.y > 1.0 ? u_mask.y : 52.0, 28.0, 160.0);
         if (u_mask.x > 3.5) {
-            if (ax < 500.0 && wy > 80.0 && wy < 614.0) {
+            if (ax < 540.0 && wy > 80.0 && wy < 625.0) {
                 ma = 1.0;
             } else {
-                float topY = 29.5 + 0.00012618 * ax * ax;
-                float dTop = 0.00025236 * ax;
-                float sdTop = (topY - wy) / sqrt(1.0 + dTop * dTop);
-                float sdUp = (ax - 761.0) * 0.68013 + (wy - 180.0) * (-0.73309);
-                float sdLo = (ax - 818.5) * 0.86173 + (wy - 474.3253) * 0.50736;
-                float sdBot = wy - 645.0;
-                float sd = -smin_m(-sdTop, -sdUp, 70.0271);
-                sd = -smin_m(-sd, -sdLo, 131.0954);
-                sd = -smin_m(-sd, -sdBot, 89.9769);
-                ma = 1.0 - smoothstep(8.2, 9.6, sd);
+                float sd = g06_bezel_sdf(vec2(ax, wy));
+                ma = 1.0 - smoothstep(8.4, 9.8, sd);
                 float bezelIn = smoothstep(-4.4, -3.2, sd);
                 float outerBlack = smoothstep(3.2, 4.4, sd);
                 if (bezelIn > 0.001 && ma > 0.001) {

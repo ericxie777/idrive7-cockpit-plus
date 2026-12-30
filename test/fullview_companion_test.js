@@ -672,7 +672,7 @@ function testFullviewUpstreamPatcherAndExtraCatalog() {
   assert.ok(fs.readFileSync(path.join(crDir, 'src', 'server.cpp'), 'utf8').includes('"host_mask"'));
   assert.ok(fs.readFileSync(path.join(crDir, 'src', 'server.cpp'), 'utf8').includes('"host_mask_bezel"'));
   assert.ok(fs.readFileSync(path.join(crDir, 'src', 'compositor.cpp'), 'utf8').includes('host mask shader unavailable'));
-  assert.ok(vlCppOut.includes('u_mask.x > 3.5') && vlCppOut.includes('smoothstep(8.2, 9.6, sd)') && vlCppOut.includes('bezelIn') && vlCppOut.includes('outerBlack'));
+  assert.ok(vlCppOut.includes('g06_bezel_sdf') && vlCppOut.includes('smoothstep(8.4, 9.8, sd)') && vlCppOut.includes('bezelIn') && vlCppOut.includes('outerBlack'));
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(crDir, 'component.json'), 'utf8')).uninstallable, true);
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(wocDir, 'component.json'), 'utf8')).uninstallable, true);
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(wocAppDir, 'package', 'package.json'), 'utf8')).version, '0.7.1');
@@ -756,7 +756,7 @@ function testOverlayRendererFullviewMapHost() {
   r.render(model, { enabled: true, clusterSlotMode: 'panel_only', mapHostMode: 'fullview_dials' }, 960);
   assert.strictEqual(r.lastSummary.showClusterSpeed, false, 'cold-boot guard must suppress auto speed before map hosting is live');
 
-  // 1b. Once hosting reports live, default fullview_dials sends 1776x632 (x=72..1848, y=22..654) mask_mode: 4 (hard-edge G06 bezel + 5px black outer skirt) and auto-enables speed overlay
+  // 1b. Once hosting reports live, default fullview_dials sends 1776x632 (x=72..1848, y=22..654) mask_mode: 4 (1:1 G06 bezel + black outer skirt) and auto-enables speed overlay
   r.cr.emit('hosting', 'map', { state: 'live' });
   r.render(model, { enabled: true, clusterSlotMode: 'panel_only', mapHostMode: 'fullview_dials' }, 1000);
   assert.ok(calls.hosts.length >= 1);
