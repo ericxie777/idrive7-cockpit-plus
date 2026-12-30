@@ -52,12 +52,16 @@
 ## 版本命名规则
 
 - GitHub 发布标签固定为 `eric-v主.次.补丁-r修订号`（每个上游版本从 `r1` 起算）。
-- MGU Store 应用版本号编码为 `主.次.(补丁×100+修订号)`（修订号 `1–99`）。例如 `eric-v0.10.10-r1` 对应 MGU 版本 `0.10.1001`。
+- MGU Store 应用版本号编码为 `主.次.(补丁×100+修订号)`（修订号 `1–99`）。例如 `eric-v0.10.10-r2` 对应 MGU 版本 `0.10.1002`。
 - 配套组件独立管理版本号，未修改时不随主应用递增。
 
 ## 发布记录
 
 <!-- eric-release-log:start -->
+### eric-v0.10.10-r2 · 2026-12-30
+
+移除 `paintNaturalGlassPlate` 历史遗留的 `3 px` 阴影内缩（`inset=0`），使导航主卡与附着式车道副卡在实车上呈现真实的 **2 px** 视觉间距；并更新 README 导航主副卡实渲染预览图（含 4 车道箭头）；MGU Store 应用版本 `0.10.1002`；其余组件版本不变（`cluster-render 2.9.17`、`cockpit-fullview 1.2.27`、`waze-on-cluster 2.9.19`、`robertn_waze_cluster 0.7.1`）。
+
 ### eric-v0.10.10-r1 · 2026-12-30
 
 升级至 Hyperionism `v0.10.10` 上游基线（整合右侧 BC 极速切页与 GPU 卸载、HUD 实时地图投屏 v2 与视觉纯净滤波 v5.1、内置 M 仪表适配及 `cluster-render` Dcsm2 稳定性修复）；MGU Store 应用版本 `0.10.1001`；`cluster-render 2.9.17` 与 `cockpit-fullview 1.2.27`；`waze-on-cluster 2.9.19` 与 `robertn_waze_cluster 0.7.1`（复用上游原包）。

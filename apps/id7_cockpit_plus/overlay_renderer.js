@@ -934,7 +934,7 @@ function paintNaturalGlassPlate(cv, radius, opts) {
     const by = typeof box.y === 'number' ? Math.round(box.y) : 0;
     const bw = typeof box.w === 'number' ? Math.round(box.w) : cv.w;
     const bh = typeof box.h === 'number' ? Math.round(box.h) : cv.h;
-    const inset = 3;
+    const inset = 0;
     const w = bw - inset * 2;
     const h = bh - inset * 2;
     if (w <= 4 || h <= 4) return;

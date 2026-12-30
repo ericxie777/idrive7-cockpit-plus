@@ -39,7 +39,7 @@ All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENS
 ## Releases & Versioning
 
 - Release tags follow `eric-vMAJOR.MINOR.PATCH-rREV` (starting at `r1` per upstream release).
-- MGU Store app versions encode as `MAJOR.MINOR.(PATCH*100+REV)` (`REV` 1–99). Current release: **`eric-v0.10.10-r1`** (MGU **`0.10.1001`**).
+- MGU Store app versions encode as `MAJOR.MINOR.(PATCH*100+REV)` (`REV` 1–99). Current release: **`eric-v0.10.10-r2`** (MGU **`0.10.1002`**).
 - Always install and verify while parked. See [Releases](https://github.com/ericxie777/idrive7-cockpit-plus/releases) for packages.
 
 Original author: Hyperionism (国境线). See [LICENSE](LICENSE) and [NOTICE](NOTICE).

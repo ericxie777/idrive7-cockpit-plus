@@ -33,4 +33,4 @@
   4. CarPlay 分屏（Dashboard）自适应 2D/3D 实景路口图识别与提取（`cockpit-fullview` `1.2.27`）；
   5. 上游 `v0.10.10` 全部新能力（右侧 BC 栏 GPU 卸载与持久记忆、HUD 实时地图投影 v2、M 仪表三档适配、`cluster-render` Dcsm2 会话匹配、BEV 六单位与媒体封面稳定性修复）；
   6. 仅编译修改过的 `cluster-render`（`2.9.17`）与 `cockpit-fullview`（`1.2.27`），直接复用上游 `v0.10.10` 未修改的 `waze-on-cluster`（`2.9.19`）与 `robertn_waze_cluster`（`0.7.1`）。
-- 目标版本：**`eric-v0.10.10-r1`**（MGU Store `0.10.1001`），全部本地回归测试已通过，等待 Eric 确认后再执行提交、推送、打标签与触发发布工作流。
+- 当前版本：**`eric-v0.10.10-r2`**（MGU Store `0.10.1002`）：在 `r1` 基础上移除 `paintNaturalGlassPlate` 历史 `3 px` 阴影内缩（`inset=0`），使导航主副卡视觉间隙真正达到 `2 px`，并更新 README 实渲染预览图。
