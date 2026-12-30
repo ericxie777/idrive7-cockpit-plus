@@ -118,7 +118,7 @@ module.exports = async function testMenu(save) {
         await tap('home-cluster'); snapshot('cluster');
         await tap('cluster-clusterSpeedOverlay'); assert.strictEqual(values.clusterSpeedOverlay,'auto');
         await tap('cluster-option1'); assert.notStrictEqual(values.clusterSpeedOverlay,'auto');
-        await tap('cluster-page1'); await tap('cluster-widgetMedia'); assert.strictEqual(values.widgetMedia,false);
+        await tap('cluster-widgetMedia'); assert.strictEqual(values.widgetMedia,false);
         await tap('cluster-back'); await tap('home-nav'); snapshot('nav');
         await tap('nav-clusterTurnCard'); assert.strictEqual(values.clusterTurnCard,false);
         await tap('nav-back'); await tap('home-hud'); await tap('hud-scene'); await tap('hud-option1'); snapshot('hud');

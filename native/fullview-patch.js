@@ -16,7 +16,7 @@ const path = require('path');
 const UPSTREAM_PINS = {
   idriveAppsRepo: 'robertnisipeanu/idrive-apps',
   idriveAppsCommit: '2cafdd61153b2b285aa34c2ba6c79347f2b53926',
-  clusterRenderVersion: '2.9.15',
+  clusterRenderVersion: '2.9.16',
   wazeOnClusterVersion: '2.9.15',
   robertnWazeAppVersion: '0.7.1'
 };
@@ -91,33 +91,29 @@ const MASK_VIDEO_SHADERS_CPP = [
   '        float ax = abs(wx - 960.0);',
   '        float fPx = clamp(u_mask.y > 1.0 ? u_mask.y : 52.0, 28.0, 160.0);',
   '        if (u_mask.x > 3.5) {',
-  '            if (ax < 580.0 && wy > 92.0 && wy < 628.0) {',
+  '            if (ax < 500.0 && wy > 80.0 && wy < 614.0) {',
   '                ma = 1.0;',
   '            } else {',
-  '                float halfW;',
-  '                float dHalf;',
-  '                if (wy <= 338.0) {',
-  '                    float u = clamp((338.0 - wy) * (1.0 / 243.0), 0.0, 1.25);',
-  '                    float u2 = u * u;',
-  '                    halfW = 864.2 + u2 * (-326.45 + u * (-3.50 + u * (290.10 - 192.38 * u)));',
-  '                    dHalf = u * (-652.90 + u * (-10.50 + u * (1160.40 - 961.90 * u))) * (-1.0 / 243.0);',
-  '                } else {',
-  '                    float v = clamp((wy - 338.0) * (1.0 / 297.0), 0.0, 1.15);',
-  '                    float v2 = v * v;',
-  '                    halfW = 864.2 + v2 * (-413.93 + v * (461.97 + v * (-167.63 - 62.04 * v)));',
-  '                    dHalf = v * (-827.86 + v * (1385.91 + v * (-670.52 - 310.20 * v))) * (1.0 / 297.0);',
+  '                float topY = 31.5028 + 0.00012618 * ax * ax;',
+  '                float dTop = 0.00025236 * ax;',
+  '                float sdTop = (topY - wy) / sqrt(1.0 + dTop * dTop);',
+  '                float sdUp = (ax - 757.4757) * 0.68013 + (wy - 180.0) * (-0.73309);',
+  '                float sdLo = (ax - 815.0) * 0.86173 + (wy - 474.3253) * 0.50736;',
+  '                float sdBot = wy - 641.5;',
+  '                float sd = -smin_m(-sdTop, -sdUp, 70.0271);',
+  '                sd = -smin_m(-sd, -sdLo, 131.0954);',
+  '                sd = -smin_m(-sd, -sdBot, 89.9769);',
+  '                ma = 1.0 - smoothstep(3.2, 4.2, sd);',
+  '                float bezelIn = smoothstep(-4.4, -3.2, sd);',
+  '                if (bezelIn > 0.001 && ma > 0.001) {',
+  '                    float bu = clamp(sd * 0.25, -1.0, 1.0);',
+  '                    float bRidge = exp(-pow((bu + 0.14) * 2.5, 2.0));',
+  '                    float bBody = sqrt(max(0.0, 1.0 - bu * bu * 0.84));',
+  '                    float bSheen = 0.82 + 0.18 * cos((wx - 960.0) * 0.0040) * cos((wy - 160.0) * 0.0030) + 0.08 * sin((wx - 960.0) * 0.0085);',
+  '                    float bLum = clamp((0.28 + 0.45 * bBody + 0.42 * bRidge) * bSheen, 0.0, 1.0);',
+  '                    vec3 bCol = vec3(0.949, 0.969, 1.0) * bLum;',
+  '                    rgb = mix(rgb, bCol, bezelIn);',
   '                }',
-  '                float sdSide = (ax - halfW) / sqrt(1.0 + dHalf * dHalf) - 5.0;',
-  '                float tTop = clamp(ax * (1.0 / 620.0), 0.0, 1.30);',
-  '                float t2 = tTop * tTop;',
-  '                float topY = 29.46 + t2 * (77.60 + t2 * (-73.51 + 57.24 * t2));',
-  '                float dTop = (tTop * (155.20 + t2 * (-294.04 + 343.44 * t2))) * (1.0 / 620.0);',
-  '                float sdTopCurve = (topY - wy) / sqrt(1.0 + dTop * dTop) - 5.0;',
-  '                float sdTop = -smin_m(-sdTopCurve, -(36.0 - wy), 6.0);',
-  '                float sdBot = wy - 645.0;',
-  '                float sd = -smin_m(-sdSide, -sdTop, 10.0);',
-  '                sd = -smin_m(-sd, -sdBot, 14.0);',
-  '                ma = 1.0 - smoothstep(-0.75, 0.75, sd);',
   '            }',
   '        } else if (u_mask.x < 1.5) {',
   '            if (ax < 620.0 - fPx * 1.4 && wy > 112.0 + fPx * 1.2 && wy < 598.0 - fPx) {',
@@ -266,33 +262,29 @@ void main() {
         float ax = abs(wx - 960.0);
         float fPx = clamp(u_mask.y > 1.0 ? u_mask.y : 52.0, 28.0, 160.0);
         if (u_mask.x > 3.5) {
-            if (ax < 580.0 && wy > 92.0 && wy < 628.0) {
+            if (ax < 500.0 && wy > 80.0 && wy < 614.0) {
                 ma = 1.0;
             } else {
-                float halfW;
-                float dHalf;
-                if (wy <= 338.0) {
-                    float u = clamp((338.0 - wy) * (1.0 / 243.0), 0.0, 1.25);
-                    float u2 = u * u;
-                    halfW = 864.2 + u2 * (-326.45 + u * (-3.50 + u * (290.10 - 192.38 * u)));
-                    dHalf = u * (-652.90 + u * (-10.50 + u * (1160.40 - 961.90 * u))) * (-1.0 / 243.0);
-                } else {
-                    float v = clamp((wy - 338.0) * (1.0 / 297.0), 0.0, 1.15);
-                    float v2 = v * v;
-                    halfW = 864.2 + v2 * (-413.93 + v * (461.97 + v * (-167.63 - 62.04 * v)));
-                    dHalf = v * (-827.86 + v * (1385.91 + v * (-670.52 - 310.20 * v))) * (1.0 / 297.0);
+                float topY = 31.5028 + 0.00012618 * ax * ax;
+                float dTop = 0.00025236 * ax;
+                float sdTop = (topY - wy) / sqrt(1.0 + dTop * dTop);
+                float sdUp = (ax - 757.4757) * 0.68013 + (wy - 180.0) * (-0.73309);
+                float sdLo = (ax - 815.0) * 0.86173 + (wy - 474.3253) * 0.50736;
+                float sdBot = wy - 641.5;
+                float sd = -smin_m(-sdTop, -sdUp, 70.0271);
+                sd = -smin_m(-sd, -sdLo, 131.0954);
+                sd = -smin_m(-sd, -sdBot, 89.9769);
+                ma = 1.0 - smoothstep(3.2, 4.2, sd);
+                float bezelIn = smoothstep(-4.4, -3.2, sd);
+                if (bezelIn > 0.001 && ma > 0.001) {
+                    float bu = clamp(sd * 0.25, -1.0, 1.0);
+                    float bRidge = exp(-pow((bu + 0.14) * 2.5, 2.0));
+                    float bBody = sqrt(max(0.0, 1.0 - bu * bu * 0.84));
+                    float bSheen = 0.82 + 0.18 * cos((wx - 960.0) * 0.0040) * cos((wy - 160.0) * 0.0030) + 0.08 * sin((wx - 960.0) * 0.0085);
+                    float bLum = clamp((0.28 + 0.45 * bBody + 0.42 * bRidge) * bSheen, 0.0, 1.0);
+                    vec3 bCol = vec3(0.949, 0.969, 1.0) * bLum;
+                    c = mix(c, bCol, bezelIn);
                 }
-                float sdSide = (ax - halfW) / sqrt(1.0 + dHalf * dHalf) - 5.0;
-                float tTop = clamp(ax * (1.0 / 620.0), 0.0, 1.30);
-                float t2 = tTop * tTop;
-                float topY = 29.46 + t2 * (77.60 + t2 * (-73.51 + 57.24 * t2));
-                float dTop = (tTop * (155.20 + t2 * (-294.04 + 343.44 * t2))) * (1.0 / 620.0);
-                float sdTopCurve = (topY - wy) / sqrt(1.0 + dTop * dTop) - 5.0;
-                float sdTop = -smin_m(-sdTopCurve, -(36.0 - wy), 6.0);
-                float sdBot = wy - 645.0;
-                float sd = -smin_m(-sdSide, -sdTop, 10.0);
-                sd = -smin_m(-sd, -sdBot, 14.0);
-                ma = 1.0 - smoothstep(-0.75, 0.75, sd);
             }
         } else if (u_mask.x < 1.5) {
             if (ax < 620.0 - fPx * 1.4 && wy > 112.0 + fPx * 1.2 && wy < 598.0 - fPx) {

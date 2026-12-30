@@ -282,7 +282,6 @@ const MAP_ETA_PILL_BASE = { x: 364, y: 422, w: 360, h: 44 };
 
 const CLUSTER_LAYER_NAMES = ['below_speed', 'gear_d', 'brake_rail', 'corner_left', 'corner_right'];
 const PANEL_ALL_LAYERS = [
-    'bezel_bridge_bot',
     'below_speed', 'gear_d', 'gear_badge', 'cabin_temp', 'brake_rail', 'corner_left', 'corner_right',
     'hv_soc_gauge', 'right_widget', 'speed', 'guidance_turn_card', 'eta_pill', 'cluster_cid_lane',
 ];
@@ -328,33 +327,9 @@ function resolvePlateStyle(val, defStyle) {
 }
 
 function speedCircleDiameter(speedScale) {
-    if (speedScale === 'xlarge') return 220;
-    if (speedScale === 'large') return 200;
+    if (speedScale === 'compact') return 160;
+    if (speedScale === 'large' || speedScale === 'xlarge') return 200;
     return 180;
-}
-
-function paintBezelBridgeBot(cv, ox, oy) {
-    cv.clear(COL.clear);
-    const xStart = 716, xEnd = 1204;
-    const targetY = 647.5;
-    const strokeR = 1.65;
-    const d = cv.d;
-    for (let lx = 0; lx < cv.w; lx++) {
-        const wx = ox + lx;
-        if (wx < xStart || wx > xEnd) continue;
-        const endDist = Math.min(wx - xStart, xEnd - wx);
-        const endFade = Math.min(1, endDist / 10);
-        const ly0 = Math.max(0, Math.floor(targetY - oy - strokeR - 1.5));
-        const ly1 = Math.min(cv.h - 1, Math.ceil(targetY - oy + strokeR + 1.5));
-        for (let ly = ly0; ly <= ly1; ly++) {
-            const dist = Math.abs((oy + ly) - targetY);
-            const aa = Math.max(0, Math.min(1, strokeR + 0.6 - dist));
-            const a = Math.round(248 * aa * endFade);
-            if (a <= 0) continue;
-            const i = (ly * cv.w + lx) * 4;
-            d[i] = 246; d[i + 1] = 248; d[i + 2] = 252; d[i + 3] = a;
-        }
-    }
 }
 
 function scaleFactorOf(v) {
@@ -2484,21 +2459,6 @@ class OverlayRenderer {
         // 1. CLUSTER PANEL LAYERS (slot 0x203)
         let panelTurnRect = null;
         if (panelAllowed) {
-            // 1. White outer bezel bottom gap bridge aligned to OEM bottom white bar (y=647.5, strictly clear of GEAR_WIN x=1380..1460)
-            const showBezelBridge = this.bezelMaskMode === 'g06_bezel';
-            if (showBezelBridge) {
-                const botBr = { x: 696, y: 644, w: 528, h: 10 };
-                const lBb = this._ensureOrLocal('bezel_bridge_bot', Object.assign({ target: 'panel', visible: true, z: 2 }, botBr));
-                if (lBb._renderedKey !== 'g06_bot_v2' || (this.cr && !lBb.prevBuf)) {
-                    paintBezelBridgeBot(lBb.cv, botBr.x, botBr.y);
-                    lBb._renderedKey = 'g06_bot_v2';
-                }
-                this._setVisible('bezel_bridge_bot', true);
-                this._upload('bezel_bridge_bot');
-            } else {
-                this._setVisible('bezel_bridge_bot', false);
-            }
-
             // 1a. Zone 1: Below Speed Indicator (392..606, 445..529; clear gap under speed & above traffic light sign)
             if (showBelowSpeed) {
                 const bsRect = resolveWidgetRect(layoutState, 'below_speed', BELOW_SPEED_BASE, cx, cy, {

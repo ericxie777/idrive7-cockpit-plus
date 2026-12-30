@@ -142,7 +142,7 @@ const pages = {
     about: 'aboutSupport aboutLicense',
     diagnostics: 'record exportLogs stopExport read details alerts',
     sensors: 'sensorPower sensorTemps sensorChassis sensorAux sensorNav read',
-    cluster: 'clusterSpeedOverlay speedFontStyle speedScale speedPlate speedDisplayOffset ' +
+    cluster: 'clusterSpeedOverlay speedScale speedPlate speedDisplayOffset ' +
         'widgetMedia mediaBackdrop mediaPlate mediaShowAlbum widgetTrip tripArcTheme widgetTpms ' +
         'gearDisplay brakeIndicator cabinTempDisplay hvSocGauge iceChargeBar cornerLeftDisplay cornerRightDisplay ' +
         'belowSpeedLine1 belowSpeedLine2 belowSpeedPlate',
