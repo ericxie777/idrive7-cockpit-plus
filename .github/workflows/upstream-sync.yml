@@ -1,0 +1,141 @@
+name: Upstream Sync Monitor (Hyperionism)
+
+on:
+  schedule:
+    # Daily at 10:30 Asia/Shanghai (02:30 UTC)
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  check-upstream:
+    if: github.repository == 'ericxie777/idrive7-cockpit-plus'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout eric branch
+        uses: actions/checkout@v4
+        with:
+          ref: eric
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Check for new upstream stable release
+        id: upstream
+        run: |
+          git remote add upstream https://github.com/Hyperionism/idrive7-cockpit-plus.git || git remote set-url upstream https://github.com/Hyperionism/idrive7-cockpit-plus.git
+          git fetch upstream --tags --quiet
+          UP_TAG=$(git tag -l 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)
+          if [ -z "$UP_TAG" ]; then
+            echo "has_update=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git merge-base --is-ancestor "$UP_TAG" HEAD; then
+            echo "Already synced with upstream $UP_TAG"
+            echo "has_update=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Found newer upstream tag: $UP_TAG"
+          echo "has_update=true" >> "$GITHUB_OUTPUT"
+          echo "tag=$UP_TAG" >> "$GITHUB_OUTPUT"
+          echo "ver=${UP_TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Attempt automatic merge and verification
+        if: steps.upstream.outputs.has_update == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UP_TAG: ${{ steps.upstream.outputs.tag }}
+          UP_VER: ${{ steps.upstream.outputs.ver }}
+        run: |
+          BRANCH="sync/upstream-${UP_TAG}"
+          EXISTING_PR=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number' || true)
+          EXISTING_ISSUE=$(gh issue list --state open --search "[Upstream Sync] ${UP_TAG} in:title" --json number --jq '.[0].number' || true)
+          if [ -n "$EXISTING_PR" ] || [ -n "$EXISTING_ISSUE" ]; then
+            echo "Sync PR (#${EXISTING_PR}) or Issue (#${EXISTING_ISSUE}) already open for ${UP_TAG}; skipping."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -b "$BRANCH"
+          if git merge --no-edit "$UP_TAG"; then
+            # Bump encoded MGU version to r1 for the new upstream version
+            IFS='.' read -r MAJ MIN PAT <<< "$UP_VER"
+            ENCODED_VER="${MAJ}.${MIN}.$((PAT * 100 + 1))"
+            ERIC_TAG="eric-${UP_TAG}-r1"
+            node -e "
+              const fs = require('fs');
+              for (const p of ['apps/id7_cockpit_plus/app.json', 'package.json', 'mgu-repo.json']) {
+                const j = JSON.parse(fs.readFileSync(p, 'utf8'));
+                if (p === 'mgu-repo.json' && j.apps && j.apps[0]) j.apps[0].version = '${ENCODED_VER}';
+                else if (j.version) j.version = '${ENCODED_VER}';
+                fs.writeFileSync(p, JSON.stringify(j, null, 2) + '\n');
+              }
+            "
+            git add apps/id7_cockpit_plus/app.json package.json mgu-repo.json
+            git commit --amend --no-edit || true
+
+            TEST_STATUS="PASS"
+            TEST_LOG=""
+            if ! (
+              python3 vendor/cauliflowermossgrape-idrive7-apps/kit/tools/build.py --app-root . --stub-sdk id7_cockpit_plus &&
+              REQUIRE_DIST=1 node test/run_tests.js &&
+              node test/fullview_companion_test.js &&
+              node test/ios_glass_test.js &&
+              make -C native/cockpit-cid-vision test
+            ) > /tmp/sync_test.log 2>&1; then
+              TEST_STATUS="FAIL"
+            fi
+            TEST_LOG=$(tail -n 30 /tmp/sync_test.log || true)
+
+            git push -u origin "$BRANCH" --force
+            gh pr create \
+              --base eric \
+              --head "$BRANCH" \
+              --title "[Upstream Sync] 合并上游 ${UP_TAG} -> ${ERIC_TAG} (${TEST_STATUS})" \
+              --body "$(cat <<EOF
+          检测到上游 [Hyperionism/idrive7-cockpit-plus ${UP_TAG}](https://github.com/Hyperionism/idrive7-cockpit-plus/releases/tag/${UP_TAG}) 发布，已自动无冲突合并。
+
+          - **目标 Eric 标签**：\`${ERIC_TAG}\`
+          - **MGU Store 版本号**：\`${ENCODED_VER}\`
+          - **自动回归测试**：**${TEST_STATUS}**
+
+          > 按 \`AGENTS.md\` 约定，本 PR 不会自动合并或触发发布；请审阅并在确认后合并 \`eric\`、打标签 \`${ERIC_TAG}\` 并运行 Release 工作流。
+
+          <details>
+          <summary>最近测试输出</summary>
+
+          \`\`\`text
+          ${TEST_LOG}
+          \`\`\`
+          </details>
+          EOF
+          )"
+          else
+            CONFLICTS=$(git diff --name-only --diff-filter=U | sed 's/^/- `/' | sed 's/$/`/')
+            git merge --abort || true
+            gh issue create \
+              --title "[Upstream Sync] ${UP_TAG} 存在合并冲突，需手动同步" \
+              --body "$(cat <<EOF
+          检测到上游 [Hyperionism/idrive7-cockpit-plus ${UP_TAG}](https://github.com/Hyperionism/idrive7-cockpit-plus/releases/tag/${UP_TAG}) 发布，但自动合并到 \`eric\` 分支时出现代码冲突。
+
+          ### 冲突文件清单
+          ${CONFLICTS}
+
+          请对照上游变更完成合并并通过回归测试后再发布 \`eric-${UP_TAG}-r1\`。
+          EOF
+          )"
+          fi
