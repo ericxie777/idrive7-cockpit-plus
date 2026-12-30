@@ -16,7 +16,7 @@ const path = require('path');
 const UPSTREAM_PINS = {
   idriveAppsRepo: 'robertnisipeanu/idrive-apps',
   idriveAppsCommit: '2cafdd61153b2b285aa34c2ba6c79347f2b53926',
-  clusterRenderVersion: '2.9.13',
+  clusterRenderVersion: '2.9.14',
   wazeOnClusterVersion: '2.9.15',
   robertnWazeAppVersion: '0.7.1'
 };
@@ -107,13 +107,13 @@ const MASK_VIDEO_SHADERS_CPP = [
   '                    halfW = 864.2 + v2 * (-413.93 + v * (461.97 + v * (-167.63 - 62.04 * v)));',
   '                    dHalf = v * (-827.86 + v * (1385.91 + v * (-670.52 - 310.20 * v))) * (1.0 / 297.0);',
   '                }',
-  '                float sdSide = (ax - halfW) / sqrt(1.0 + dHalf * dHalf);',
+  '                float sdSide = (ax - halfW) / sqrt(1.0 + dHalf * dHalf) - 5.0;',
   '                float tTop = clamp(ax * (1.0 / 620.0), 0.0, 1.30);',
   '                float t2 = tTop * tTop;',
   '                float topY = 29.46 + t2 * (77.60 + t2 * (-73.51 + 57.24 * t2));',
   '                float dTop = (tTop * (155.20 + t2 * (-294.04 + 343.44 * t2))) * (1.0 / 620.0);',
-  '                float sdTop = (topY - wy) / sqrt(1.0 + dTop * dTop);',
-  '                float sdBot = wy - 643.0;',
+  '                float sdTop = (topY - wy) / sqrt(1.0 + dTop * dTop) - 5.0;',
+  '                float sdBot = wy - 645.0;',
   '                float sd = -smin_m(-sdSide, -sdTop, 10.0);',
   '                sd = -smin_m(-sd, -sdBot, 14.0);',
   '                ma = 1.0 - smoothstep(-0.75, 0.75, sd);',
@@ -281,13 +281,13 @@ void main() {
                     halfW = 864.2 + v2 * (-413.93 + v * (461.97 + v * (-167.63 - 62.04 * v)));
                     dHalf = v * (-827.86 + v * (1385.91 + v * (-670.52 - 310.20 * v))) * (1.0 / 297.0);
                 }
-                float sdSide = (ax - halfW) / sqrt(1.0 + dHalf * dHalf);
+                float sdSide = (ax - halfW) / sqrt(1.0 + dHalf * dHalf) - 5.0;
                 float tTop = clamp(ax * (1.0 / 620.0), 0.0, 1.30);
                 float t2 = tTop * tTop;
                 float topY = 29.46 + t2 * (77.60 + t2 * (-73.51 + 57.24 * t2));
                 float dTop = (tTop * (155.20 + t2 * (-294.04 + 343.44 * t2))) * (1.0 / 620.0);
-                float sdTop = (topY - wy) / sqrt(1.0 + dTop * dTop);
-                float sdBot = wy - 643.0;
+                float sdTop = (topY - wy) / sqrt(1.0 + dTop * dTop) - 5.0;
+                float sdBot = wy - 645.0;
                 float sd = -smin_m(-sdSide, -sdTop, 10.0);
                 sd = -smin_m(-sd, -sdBot, 14.0);
                 ma = 1.0 - smoothstep(-0.75, 0.75, sd);

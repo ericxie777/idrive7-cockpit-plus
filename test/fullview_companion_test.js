@@ -853,7 +853,7 @@ function testClusterWidgetPlateToggles() {
   for (const name of ['guidance_turn_card', 'eta_pill']) {
     const cv = r.layers[name].cv;
     const p = pxAt(cv, Math.round(cv.w / 2), 10);
-    assert.ok(p[3] >= 80 && p[3] <= 130, `${name} glass_light plate must be lighter translucent (got alpha=${p[3]})`);
+    assert.ok(p[3] >= 60 && p[3] <= 90, `${name} glass_light plate must be lighter translucent (got alpha=${p[3]})`);
     assert.ok(Math.abs(p[2] - p[0]) <= 14, `${name} glass plate must be neutral charcoal without blue tint (rgb=${p.slice(0, 3).join(',')})`);
   }
 
@@ -867,9 +867,9 @@ function testClusterWidgetPlateToggles() {
     etaPillPlate: 'outline_only'
   }, 2100);
   const spGlass = pxAt(r.layers.speed.cv, 24, 10);
-  assert.ok(spGlass[3] >= 160 && Math.abs(spGlass[2] - spGlass[0]) <= 14, 'speed glass plate must render cleanly with neutral deep fill');
+  assert.ok(spGlass[3] >= 135 && Math.abs(spGlass[2] - spGlass[0]) <= 14, 'speed glass plate must render cleanly with neutral deep fill');
   const tcFrost = pxAt(r.layers.guidance_turn_card.cv, Math.round(r.layers.guidance_turn_card.cv.w / 2), 10);
-  assert.ok(tcFrost[3] >= 105 && tcFrost[3] <= 165 && tcFrost[0] >= 20, `turnCardPlate=glass_frost must render smoky lighter plate (got rgba=${tcFrost.join(',')})`);
+  assert.ok(tcFrost[3] >= 90 && tcFrost[3] <= 125 && tcFrost[0] === 0, `turnCardPlate=glass_frost must render clean pure-black translucent plate (got rgba=${tcFrost.join(',')})`);
   const epOutline = pxAt(r.layers.eta_pill.cv, 40, 10);
   assert.ok(epOutline[3] <= 28, `etaPillPlate=outline_only interior must stay nearly transparent (got alpha=${epOutline[3]})`);
   assert.ok(countNonZero(r.layers.eta_pill.cv) > 200, 'etaPillPlate=outline_only must still render outline/glyphs');

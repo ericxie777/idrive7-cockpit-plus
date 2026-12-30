@@ -4,15 +4,12 @@
 
 [English](README_EN.md)
 
-## r5 功能摘要
+## r6 功能摘要
 
-- 移除 M Logo 功能（`clusterMBadge`）及所有卡片背景的 `iOS27 Glass`（`ios_glass`），恢复 Hyperionism `v0.10.6` 原版 5 种卡片背景样式与默认值（导航主副卡/ETA 默认 `glass_light`，车速/副速默认 `none`）。旧配置中的 `ios_glass` 自动回退至原版默认；无底板车速在亮色白天地图上恢复文字阴影以保证可读性。
-- 保留 r4 已确认的居中长导航主卡、`2 px` 间距同宽车道副卡、原生车道重绘优先、统一转向/车道箭头、空格分隔 ETA 与统一字体。
-- 基于 2022 BMW X6 G06 实车 `CAL1` 照片标定（12 点 RMS `1.79 px`），新增无羽化贴齐原厂白色外框内沿的 `mask_mode=4` 轮廓（1.5 px 欧氏抗锯齿，移除菜单羽化设置），宿主矩形同步扩大为精确 `13:12` 等比缩放 `(76, 26, 1768, 624)`，底边 `wy <= 643.0` 确保 `GEAR_WIN` 零侵入。
-- 新增 `host_mask_bezel=1` 能力协商与 fail-closed 着色器失败拒绝托管机制（异常时强制透明并自动回退至 `native`）。
-- 仅对修改的 `cluster-render` 独立升版至 `2.9.13` 并单编；复用未修改的上游 `waze-on-cluster`（`2.9.15`）、`robertn_waze_cluster`（`0.7.1`）与 `FullView Companion`（`1.2.26`）。
-
-*待实车驻车验证项：MGU GPU OpenGL ES 2.0 着色器编译与帧率、KOMBI4 各主题下右上红线格/左下 `0 km/h`/右下 `OFF` 与告警灯真实硬件 Z-order、来电/媒体让位、Sport 暂停与断连恢复。*
+- 地图 `mask_mode=4` 左右与顶部边界向外扩 **`5 px`**，完全贴齐原厂白色外框内沿消除细黑缝（底边封顶 `wy <= 645`，确保 `GEAR_WIN` 零侵入）。`cluster-render` 独立升版至 **`2.9.14`** 单编。
+- 重绘补齐原厂白色外框上下各一段缺口（低层级 `bezel_bridge_top` / `bezel_bridge_bot`，两端渐隐过渡，位于导航卡/ETA/时速表下方）。
+- 导航主卡与车道副卡间距保持 **`2 px`**；移除所有卡片背景的描边、顶部白雾高光渐层（`sheenPeak`）及外扩阴影（`shadows`），改为纯粹均匀清透的半透明黑底。
+- 新增并默认启用 **`290×290` `0–8` 连续转速圆弧时速表**（`arc_rpm`，纯黑圆底、平滑连续外圈 RPM 圆弧、`7–8k` 暗红红线区、细内环与 `0–8` 刻度数字、中央大号时速与 `km/h`、数字档位 `P/R/N/D1..D8/S1..S8/M1..M8` 及底部开口 `RPM X1000`），保留所有原版 `speedPlate` 选项可切换。
 
 ## 安装与更新
 
@@ -32,6 +29,17 @@
 ## Eric 版本修改记录
 
 <!-- eric-release-log:start -->
+### eric-v0.10.6-r6 · 2026-12-30
+
+基于 Hyperionism v0.10.6；MGU Store 安装版本 0.10.606；`cluster-render` 2.9.14（单编）；`waze-on-cluster` 2.9.15、`robertn_waze_cluster` 0.7.1 与 FullView Companion 1.2.26（不变，复用上游）。
+
+- 地图 `mask_mode=4` 左右及顶部外扩 `5 px` 直贴白框消除细黑缝（底边封顶 `wy <= 645`，严守 `GEAR_WIN`）。
+- 新增低层级白框上下缺口补桥图层（`bezel_bridge_top` / `bezel_bridge_bot`），两端渐隐无缝衔接原厂白框。
+- 导航主卡与车道副卡间距保持 `2 px`；移除全部卡片背景描边、顶部白雾渐层与外扩阴影，改为清透纯黑半透明底板。
+- 新增并默认启用 `290×290` 纯黑底 `0–8` 连续转速圆弧时速表（`arc_rpm`，含连续 RPM 圆弧、`7–8k` 暗红红线区、`0–8` 刻度与数字、数字时速/档位及底部 `RPM X1000`）。
+
+[发行包与说明](https://github.com/ericxie777/idrive7-cockpit-plus/releases/tag/eric-v0.10.6-r6)
+
 ### eric-v0.10.6-r5 · 2026-12-30
 
 基于 Hyperionism v0.10.6；MGU Store 安装版本 0.10.605；`cluster-render` 2.9.13（单编）；`waze-on-cluster` 2.9.15、`robertn_waze_cluster` 0.7.1 与 FullView Companion 1.2.26（不变，复用上游）。
