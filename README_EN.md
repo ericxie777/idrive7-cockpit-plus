@@ -6,6 +6,16 @@ All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENS
 
 [中文说明](README.md)
 
+## Visual Preview
+
+| Day FullView (8 px Metallic Bezel + Circle Speed + Clear Plates) | Night FullView (8 px Metallic Bezel + Circle Speed + Clear Plates) |
+| --- | --- |
+| ![Day FullView preview](docs/images/eric/fullview-day.png) | ![Night FullView preview](docs/images/eric/fullview-night.png) |
+
+![Minimal circular digital speed card: 160 / 180 / 200 px sizes and plate opacities](docs/images/eric/circle-speed-sizes.png)
+
+*Software-rendered previews generated directly by the project's rendering code with simulated map and guidance data; not in-car photographs.*
+
 ## Key Modifications Over Upstream Hyperionism v0.10.6
 
 1. **Expanded G06 FullView Map & GPU-Rendered 8 px Closed Metallic Silver Bezel (`cluster-render 2.9.16`)**:

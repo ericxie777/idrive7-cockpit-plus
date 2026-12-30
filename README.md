@@ -6,6 +6,16 @@
 
 [English](README_EN.md)
 
+## 效果预览
+
+| 白天全屏效果（8 px 银色金属外框 + 圆形车速 + 清透卡片） | 夜间全屏效果（8 px 银色金属外框 + 圆形车速 + 清透卡片） |
+| --- | --- |
+| ![白天全屏效果](docs/images/eric/fullview-day.png) | ![夜间全屏效果](docs/images/eric/fullview-night.png) |
+
+![极简圆形数字车速卡：160 / 180 / 200 px 尺寸与背景深浅对比](docs/images/eric/circle-speed-sizes.png)
+
+*以上为使用项目实际渲染代码与模拟地图/导航数据生成的软件预览，并非实车照片。*
+
 ## 相对 Hyperionism 原版的主要修改
 
 ### 1. G06 满屏地图投影与 8 px 闭合银色金属外框（`cluster-render 2.9.16`）
