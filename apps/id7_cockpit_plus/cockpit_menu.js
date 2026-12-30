@@ -181,6 +181,7 @@ const names = {
     ],
     hudOemTag: ['BMW Native HUD', '宝马原厂 HUD', '寶馬原廠 HUD'],
     hudOemTurnTag: ['BMW Native Turn', '宝马原厂转向区', '寶馬原廠轉向區'],
+    unavailableExpanded: ['Off (N/A in Expanded Map)', '关闭（扩展全屏不可用）', '關閉（擴充全螢幕不可用）'],
 };
 
 const pages = {
@@ -649,6 +650,7 @@ function createMenu(ctx, actions) {
         else if (key === 'xAxis' || key === 'yAxis') axis = axis === key ? '' : key;
         else if (key === 'left' || key === 'right') actions.nudge(key === 'left' ? -1 : 1, 0);
         else if (key === 'up' || key === 'down') actions.nudge(0, key === 'up' ? -1 : 1);
+        else if (key === 'mediaBackdrop' && (settings.get('mapHostMode') || 'fullview_dials') === 'fullview_dials') return;
         else {
             const it = settings.item(key);
             const options = key === 'scene' ? scenes.map((v, i) => [i, word(v)]) :
@@ -752,6 +754,17 @@ function createMenu(ctx, actions) {
             }
             if (key === 'calibPhoneQr') return { key, toggle: true, toggleOn: data.phoneActive, label: word('calibPhoneQr'), value: data.phoneActive ? word('calibRunning') : word('off'), selected: sel };
             const item = settings.item(key);
+            if (key === 'mediaBackdrop' && (settings.get('mapHostMode') || 'fullview_dials') === 'fullview_dials') {
+                return {
+                    key,
+                    toggle: true,
+                    toggleOn: false,
+                    disabled: true,
+                    label: item ? t(item.label) : word(key),
+                    value: word('unavailableExpanded'),
+                    selected: sel,
+                };
+            }
             const value = key === 'scene' ? word(scenes[scene]) : !item ? '' :
                 item.type === 'bool' ? word(settings.get(key) ? 'on' : 'off') :
                 (key === 'posTarget' && item.options
@@ -1047,16 +1060,16 @@ function draw(cv, s, data, page, view, rows, index, count, scene, stopped, cfg, 
             } else for (let h = -9; h <= 9; h += 9) cv.line(x - 14, m + h, x + 14, m + h, 3, c);
         }
         const compactRow = !home && height <= 56;
-        const labelCol = r.isBackRow ? (r.selected ? ink : aqua) : ink;
+        const labelCol = r.disabled ? '#6d7d90' : (r.isBackRow ? (r.selected ? ink : aqua) : ink);
         text(r.label, home ? 88 : 22, y + (home ? 37 : compactRow ? (r.value ? 24 : 37) : (r.value ? 28 : 43)), home ? 28 : (compactRow ? 22 : 24), labelCol, 'left', home ? 395 : r.toggle ? 418 : 472);
-        if (r.value) text(r.value, 22, y + (compactRow ? 47 : 55), compactRow ? 19 : 21, r.selected ? '#ffded2' : aqua, 'left', 430);
+        if (r.value) text(r.value, 22, y + (compactRow ? 47 : 55), compactRow ? 19 : 21, r.disabled ? '#6d7d90' : (r.selected ? '#ffded2' : aqua), 'left', 430);
         if (r.checked !== undefined) {
             cv.circle(506, y + height / 2, 11, muted);
             cv.circle(506, y + height / 2, 8, r.checked ? aqua : '#101928');
         } else if (r.toggle) {
             const ty = Math.round(y + height / 2 - 14);
-            cv.roundRect(456, ty, 58, 28, 14, r.toggleOn ? aqua : '#425366');
-            cv.circle(r.toggleOn ? 500 : 470, ty + 14, 10, r.toggleOn ? '#07121d' : ink);
+            cv.roundRect(456, ty, 58, 28, 14, r.disabled ? '#263240' : (r.toggleOn ? aqua : '#425366'));
+            cv.circle(r.toggleOn ? 500 : 470, ty + 14, 10, r.disabled ? '#5a6878' : (r.toggleOn ? '#07121d' : ink));
         } else chevron(512, y + height / 2, 1, r.selected ? ink : muted);
         if (!layout || stopped) hit(r.key, 0, y, 540, height, () => go(r.key));
     });
@@ -1584,7 +1597,8 @@ function draw(cv, s, data, page, view, rows, index, count, scene, stopped, cfg, 
                 cv.polyline([[rx - 8, ry + 18], [rx - 2, ry - 6], [rx + 36, ry - 18]], 5, green);
             }
         } else if (rightMode === 'media') {
-            cv.rampRect(rx - 32, ry - 34, 64, 54, 6, s.mediaBackdrop ? ['#144461', '#5eaad6'] : ['#223042']);
+            const showBgPrev = Boolean(s.mediaBackdrop && s.mapHostMode !== 'fullview_dials');
+            cv.rampRect(rx - 32, ry - 34, 64, 54, 6, showBgPrev ? ['#144461', '#5eaad6'] : ['#223042']);
             for (let i = 0; i < 6; i++) {
                 const hh = [10, 18, 26, 16, 30, 14][i];
                 cv.fillRect(rx - 20 + i * 8, ry - 7 - hh / 2, 4, hh, ink);

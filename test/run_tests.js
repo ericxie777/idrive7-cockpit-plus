@@ -440,8 +440,8 @@ function inBox(x, y, box) {
                 }
             }
             assert(ctPainted > 250, 'cabin_temp car-silhouette badge must paint frame + digits');
-            assert.strictEqual(r.layers.below_speed.rect.x, 392, 'below_speed must sit shifted left at x=392 under main speed digits');
-            assert.strictEqual(r.layers.below_speed.rect.y, 445, 'below_speed must sit shifted down at y=445 for balanced clearance under speed & above traffic light sign');
+            assert.strictEqual(r.layers.below_speed.rect.x, r.lastSummary.showClusterSpeed ? 352 : 392, 'below_speed must sit centered under speed digits');
+            assert.strictEqual(r.layers.below_speed.rect.y, r.lastSummary.showClusterSpeed ? 450 : 445, 'below_speed must sit cleanly below speed card');
             assert.strictEqual(r.layers.corner_right.rect.y, 646, 'corner_right must sit shifted 3px down at y=646 away from battery icon');
             assert.strictEqual(CLUSTER_LAYER_NAMES.length, 5);
             CLUSTER_LAYER_NAMES.forEach((name) => {
@@ -3615,7 +3615,7 @@ function inBox(x, y, box) {
         await wait(50);
         assert(!env1.ops.some((o) => o.op === 'host'), 'must not replay an unmasked rectangle at hello');
 
-        // 1a. Default fullview_dials -> hosts 1768x624 (x=76..1844, y=26..650) with mask_mode=4, mask_feather=0, ZERO effect layers, speed ON (auto)
+        // 1a. Default fullview_dials -> hosts 1776x632 (x=72..1848, y=22..654) with mask_mode=4, mask_feather=0, ZERO effect layers, speed ON (auto)
         r1.render(model, { enabled: true }, 1000);
         await wait(50);
 
@@ -3623,7 +3623,7 @@ function inBox(x, y, box) {
         assert(hostOps1.length >= 1, 'fullview_dials must host map on panel');
         const lastHost1 = hostOps1[hostOps1.length - 1];
         assert.deepStrictEqual({ into: lastHost1.into, x: lastHost1.x, y: lastHost1.y, w: lastHost1.w, h: lastHost1.h, mask_mode: lastHost1.mask_mode, mask_feather: lastHost1.mask_feather }, {
-            into: 'panel', x: 76, y: 26, w: 1768, h: 624, mask_mode: 4, mask_feather: 0,
+            into: 'panel', x: 72, y: 22, w: 1776, h: 632, mask_mode: 4, mask_feather: 0,
         });
         assert.strictEqual(env1.ops.some((o) => o.op === 'layer' && o.kind === 'effect' && o.w >= 1000), false, 'must NEVER create separate effect mask layer');
         assert.strictEqual(r1.lastSummary.bezelMaskMode, 'g06_bezel');
@@ -3930,7 +3930,7 @@ function inBox(x, y, box) {
             return { w: 176, h: 176, id, d: buf };
         };
         const rBg = new OverlayRenderer({ allowPanel: true });
-        const bgCfg = { mediaPlate: 'original', enabled: true, mapHostMode: 'fullview_dials', rightWidget: true, widgetMedia: true, widgetTrip: false, widgetTpms: false };
+        const bgCfg = { mediaPlate: 'original', enabled: true, mapHostMode: 'fullview_classic', rightWidget: true, widgetMedia: true, widgetTrip: false, widgetTpms: false };
         const cov1 = makeSolidCover('blue-cover', 20, 80, 240);
         const cov2 = makeSolidCover('red-cover', 245, 70, 20);
         const makeMediaModel = (title, artist, cov, rev) => ({
@@ -8837,13 +8837,13 @@ function inBox(x, y, box) {
         assert.strictEqual(mg.visible, true, 'offline-changed GPU marquee must reveal once drained');
         rReal.close();
 
-        // 8. app.json must keep default 192 MB budget (no memoryKB override), brakeIndicator default 'off', and synced 0.10.1002 / 1.2.27 / 2.9.19 / 2.9.17 versions
+        // 8. app.json must keep default 192 MB budget (no memoryKB override), brakeIndicator default 'off', and synced 0.10.1003 / 1.2.27 / 2.9.19 / 2.9.18 versions
         const appSpec2 = JSON.parse(fs.readFileSync(path.join(APP_DIR, 'app.json'), 'utf8'));
         assert.strictEqual(appSpec2.memoryKB, undefined, 'app.json must NOT set memoryKB override');
-        assert.strictEqual(appSpec2.version, '0.10.1002', 'app.json version must be 0.10.1002');
+        assert.strictEqual(appSpec2.version, '0.10.1003', 'app.json version must be 0.10.1003');
         assert.strictEqual(appSpec2.requires['cockpit-fullview'], '1.2.27', 'app.json must require cockpit-fullview 1.2.27');
         assert.strictEqual(appSpec2.requires['waze-on-cluster'], '2.9.19', 'app.json must require waze-on-cluster 2.9.19');
-        assert.strictEqual(appSpec2.requires['cluster-render'], '2.9.17', 'app.json must require cluster-render 2.9.17');
+        assert.strictEqual(appSpec2.requires['cluster-render'], '2.9.18', 'app.json must require cluster-render 2.9.18');
         const brakeItem = appSpec2.settings.find((it) => it && it.key === 'brakeIndicator');
         assert.strictEqual(brakeItem && brakeItem.default, 'off', 'brakeIndicator default in app.json must be off');
         r.close();
@@ -13446,7 +13446,7 @@ function inBox(x, y, box) {
                 charging: charging ? { active: true, finishTimeText: '22:00', remainText: '1h', chargeKw: 3.6 } : { active: false },
             },
         });
-        const s = { enabled: true, displayTarget: 'cluster', mapHostMode: 'fullview_dials', widgetMedia: true, widgetTrip: true, widgetTpms: true, mediaBackdrop: true };
+        const s = { enabled: true, displayTarget: 'cluster', mapHostMode: 'fullview_classic', widgetMedia: true, widgetTrip: true, widgetTpms: true, mediaBackdrop: true };
 
         // Cold first paint for media, trip, tpms
         r.render(mkM(0, false), s, 1000); // media
@@ -13539,7 +13539,7 @@ function inBox(x, y, box) {
                     media: { active: true, playing: true, title: 'M Track Song', artist: 'Artist', totalSec: 180, elapsedSec: 30, remainSec: 150, frac: 0.16, bcStep },
                 },
             });
-            const sBase = { enabled: true, displayTarget: 'cluster', mapHostMode: 'fullview_dials', mClusterMode: true, mClusterSportPolicy: 'bracket_sport', widgetMedia: true, widgetTrip: true, widgetTpms: true, mediaBackdrop: true };
+            const sBase = { enabled: true, displayTarget: 'cluster', mapHostMode: 'fullview_classic', mClusterMode: true, mClusterSportPolicy: 'bracket_sport', widgetMedia: true, widgetTrip: true, widgetTpms: true, mediaBackdrop: true };
 
             // Comfort (4) -> m_normal, no shift
             r.render(mkM('comfort', 4, 0), sBase, 1000);
@@ -13808,7 +13808,7 @@ function inBox(x, y, box) {
             });
             fs.writeFileSync(layPath, JSON.stringify({ mCluster: { mBracketWingGeom: mkGeom(580, 0) } }));
             const rM = new OverlayRenderer({ allowPanel: true, layoutPath: layPath });
-            const sM = { enabled: true, displayTarget: 'cluster', mapHostMode: 'fullview_dials', mClusterMode: true, mClusterSportPolicy: 'bracket_sport', widgetMedia: true, widgetTrip: true, mediaBackdrop: true };
+            const sM = { enabled: true, displayTarget: 'cluster', mapHostMode: 'fullview_classic', mClusterMode: true, mClusterSportPolicy: 'bracket_sport', widgetMedia: true, widgetTrip: true, mediaBackdrop: true };
             const mSport = mkStdM(90, 1); // trip (solid backing)
             mSport.telemetry.driveMode = 'sport';
             mSport.telemetry.driveModeRaw = 1;

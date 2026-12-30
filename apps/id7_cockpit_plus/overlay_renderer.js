@@ -1752,15 +1752,15 @@ class OverlayRenderer {
                 src_x: 0, src_y: srcY, src_w: ms.w, src_h: srcH, shown: 1,
             };
         }
-        // Calibrated G06 white-bezel contour with 8px GPU metallic silver bezel.
-        // Host into (76, 26, 1768, 624) with exact 13:12 isotropic crop (1632x576 of 1632x720,
-        // or 1088x384 at y=36 of 1088x480) for 0% aspect distortion and 4x4-aligned block dimensions.
-        const dstX = 76;
-        const dstY = 26;
-        const dstW = 1768;
-        const dstH = 624;
-        const srcY = Math.max(0, Math.min(ms.h - 32, Math.round((ms.h * 54) / 720) & ~1));
-        const srcH = Math.max(32, Math.min(ms.h - srcY, Math.round((ms.h * 576) / 720) & ~1));
+        // Calibrated G06 white-bezel contour with 8px GPU metallic silver bezel + 5px black outer skirt.
+        // Host into (72, 22, 1776, 632) with near-isotropic crop (1632x580 of 1632x720,
+        // or 1088x386 of 1088x480) and y <= 654 (10px above Total/COMFORT/P).
+        const dstX = 72;
+        const dstY = 22;
+        const dstW = 1776;
+        const dstH = 632;
+        const srcY = Math.max(0, Math.min(ms.h - 32, Math.round((ms.h * 52) / 720) & ~1));
+        const srcH = Math.max(32, Math.min(ms.h - srcY, Math.round((ms.h * 580) / 720) & ~1));
         return {
             target: 'map',
             x: dstX,
@@ -3931,7 +3931,8 @@ class OverlayRenderer {
         const clusterEtaEnabled = s.clusterEtaPill !== false && layoutState.widgets.eta_pill.enabled !== false;
         const speedScale = scaleFactorOf(s.speedScale);
         const speedFontStyle = 'map';
-        const showMediaBackdrop = s.mediaBackdrop !== false;
+        const isExpandedBezelMap = s.mapHostMode === 'fullview_dials' || Boolean(this.cr && this.bezelMaskMode === 'g06_bezel');
+        const showMediaBackdrop = !isExpandedBezelMap && s.mediaBackdrop !== false;
         const showMediaAlbum = s.mediaShowAlbum === true;
         const tempThresh = resolveTempThresholds(s);
         const isIceCar = Boolean(profile && profile.vehicleType === 'ice');
@@ -4333,10 +4334,52 @@ class OverlayRenderer {
                 subBolt = false;
                 subCol = COL.softBlue;
             }
-            if (showBelowSpeed) {
-                const bsRect = resolveWidgetRect(layoutState, 'below_speed', BELOW_SPEED_BASE, cx, cy, {
-                    minX: 387, maxX: 412, minY: 433, maxY: 452,
+            // Precompute circular speed overlay rect so below_speed can anchor cleanly below it without overlap
+            let spRect = null;
+            let spDiam = speedCircleDiameter(s.speedScale);
+            let spCustom = Boolean(layoutState && layoutState.customKeys && layoutState.customKeys.speed);
+            if (showClusterSpeed || (preview === 'speed_overlay')) {
+                const spNx = clamp(Number(s.speedOverlayNudgeX) || 0, -300, 960);
+                const spNy = clamp(Number(s.speedOverlayNudgeY) || 0, -300, 220);
+                const spW = spDiam;
+                const spH = spDiam;
+                const spBaseCx = SPEED_BASE.x + Math.round(SPEED_BASE.w / 2);
+                const spBaseCy = SPEED_BASE.y + Math.round(SPEED_BASE.h / 2);
+                const spBaseY = (showBelowSpeed && !spCustom)
+                    ? Math.min(spBaseCy - Math.round(spH / 2), 442 - spH)
+                    : (spBaseCy - Math.round(spH / 2));
+                const spScaledBase = {
+                    x: spBaseCx - Math.round(spW / 2),
+                    y: spBaseY,
+                    w: spW,
+                    h: spH,
+                };
+                spRect = resolveWidgetRect(layoutState, 'speed', spScaledBase, cx + spNx, cy + spNy, {
+                    minX: 140, maxX: 1780 - spScaledBase.w, minY: 40, maxY: 600 - spScaledBase.h,
                 });
+                if (mClusterMode && spRect.y + spRect.h > M_SAFE_BOTTOM) {
+                    spRect.y = Math.max(40, M_SAFE_BOTTOM - spRect.h);
+                }
+            }
+            if (showBelowSpeed) {
+                const bsUnderCircle = Boolean(showClusterSpeed && spRect);
+                let bsRect;
+                if (bsUnderCircle) {
+                    const bsW = 260;
+                    const bsH = BELOW_SPEED_BASE.h;
+                    const circleCx = spRect.x + Math.round(spRect.w / 2);
+                    const bsY = Math.min(mClusterMode ? (M_SAFE_BOTTOM - bsH) : 554, spRect.y + spRect.h + 8);
+                    bsRect = {
+                        x: clamp(circleCx - Math.round(bsW / 2), 140, 1780 - bsW),
+                        y: bsY,
+                        w: bsW,
+                        h: bsH,
+                    };
+                } else {
+                    bsRect = resolveWidgetRect(layoutState, 'below_speed', BELOW_SPEED_BASE, cx, cy, {
+                        minX: 387, maxX: 412, minY: 433, maxY: 452,
+                    });
+                }
                 const bsSm = this._smoothBelowSpeed(hero, subText, belowSpeedLine1, belowSpeedLine2, now);
                 const bsHero = bsSm.hero;
                 const bsSub = bsSm.subText;
@@ -4355,19 +4398,31 @@ class OverlayRenderer {
                     let uOk = true;
                     let l2Ok = true;
                     if (showBsLine1 && bsHero) {
+                        const valStr = String(bsHero.value || '');
+                        const unitStr = String(bsHero.unit || '');
+                        const estValW = Math.min(bsRect.w - (unitStr ? 48 : 8), Math.max(bsUnderCircle ? 36 : 108, Math.ceil(valStr.length * 26 + 10)));
+                        const estUnitW = unitStr ? Math.min(96, Math.max(30, Math.ceil(unitStr.length * 14 + 4))) : 0;
+                        const gapW = unitStr ? 7 : 0;
+                        let heroX = bsRect.x;
+                        let heroW = estValW;
+                        if (bsUnderCircle) {
+                            const totalW = estValW + gapW + estUnitW;
+                            heroX = bsRect.x + Math.max(4, Math.round((bsRect.w - totalW) / 2));
+                        }
                         l1Ok = this._syncGpuText('below_speed_hero', {
                             target: 'panel', family: 'num', size: 44,
-                            rect: { x: bsRect.x, y: bsRect.y + 2, w: 108, h: 48 },
+                            rect: { x: heroX, y: bsRect.y + 2, w: heroW, h: 48 },
                             baselineY: bsRect.y + 43,
-                            text: String(bsHero.value || ''), align: 'right',
+                            text: valStr, align: 'right',
                             color: this._rgbaNormOf(heroCol), z: 12, max: 10,
                         });
-                        if (bsHero.unit) {
+                        if (unitStr) {
+                            const unitX = heroX + heroW + gapW;
                             uOk = this._syncGpuText('below_speed_unit', {
                                 target: 'panel', family: 'bold', size: 22,
-                                rect: { x: bsRect.x + 114, y: bsRect.y + 18, w: Math.max(40, bsRect.w - 116), h: 28 },
+                                rect: { x: unitX, y: bsRect.y + 18, w: Math.max(40, bsRect.x + bsRect.w - unitX), h: 28 },
                                 baselineY: bsRect.y + 39,
-                                text: String(bsHero.unit), align: 'left',
+                                text: unitStr, align: 'left',
                                 color: this._rgbaNormOf(heroUnitCol || COL.softBlue), z: 12, max: 14,
                             });
                         } else {
@@ -4397,7 +4452,7 @@ class OverlayRenderer {
                     this._hideGpuText('below_speed_unit');
                     this._hideGpuText('below_speed_sub');
                     const lBs = this._ensureOrLocal('below_speed', Object.assign({ target: 'panel', visible: true, z: 12 }, bsRect));
-                    this._paintBelowSpeed(lBs.cv, bsHero, heroCol, heroUnitCol, bsSub, subCol, subBolt, bsGearStr, reserveGear, 108, showBsLine1, showBsLine2, belowSpeedPlate);
+                    this._paintBelowSpeed(lBs.cv, bsHero, heroCol, heroUnitCol, bsSub, subCol, subBolt, bsGearStr, reserveGear, bsUnderCircle ? null : 108, showBsLine1, showBsLine2, belowSpeedPlate);
                     this._setVisible('below_speed', true);
                     this._upload('below_speed');
                 }
@@ -4408,28 +4463,8 @@ class OverlayRenderer {
                 this._setVisible('below_speed', false);
             }
 
-            // 1a2. Circular Digital Speed Overlay (180 / 200 / 220 px diameter; speed + unit only)
+            // 1a2. Circular Digital Speed Overlay (160 / 180 / 200 px diameter; speed + unit only)
             if (showClusterSpeed || (preview === 'speed_overlay')) {
-                const spNx = clamp(Number(s.speedOverlayNudgeX) || 0, -300, 960);
-                const spNy = clamp(Number(s.speedOverlayNudgeY) || 0, -300, 220);
-                const spCustom = Boolean(layoutState && layoutState.customKeys && layoutState.customKeys.speed);
-                const spDiam = speedCircleDiameter(s.speedScale);
-                const spW = spDiam;
-                const spH = spDiam;
-                const spBaseCx = SPEED_BASE.x + Math.round(SPEED_BASE.w / 2);
-                const spBaseCy = SPEED_BASE.y + Math.round(SPEED_BASE.h / 2);
-                const spScaledBase = {
-                    x: spBaseCx - Math.round(spW / 2),
-                    y: spBaseCy - Math.round(spH / 2),
-                    w: spW,
-                    h: spH,
-                };
-                const spRect = resolveWidgetRect(layoutState, 'speed', spCustom ? spScaledBase : spScaledBase, cx + spNx, cy + spNy, {
-                    minX: 140, maxX: 1780 - spScaledBase.w, minY: 40, maxY: 600 - spScaledBase.h,
-                });
-                if (mClusterMode && spRect.y + spRect.h > M_SAFE_BOTTOM) {
-                    spRect.y = Math.max(40, M_SAFE_BOTTOM - spRect.h);
-                }
                 const spdFmt = showClusterSpeed
                     ? this._formatPanelSpeed(t.speedKmh, units, s.speedDisplayOffset, now)
                     : formatSpeed(t.speedKmh, units, s.speedDisplayOffset);
@@ -6031,20 +6066,32 @@ class OverlayRenderer {
             ? subCol : VITAL_WHITE;
         const drawL1 = showLine1 !== false;
         const drawL2 = showLine2 !== false;
-        const baseRx = typeof heroRightX === 'number' ? heroRightX : 108;
+        const centerHero = heroRightX === null;
+        const baseRx = typeof heroRightX === 'number' ? heroRightX : Math.round(cv.w / 2);
         const heroValStr = String(hero.value || '');
+        const heroUnitStr = String(hero.unit || '');
+        const unitSize = heroUnitStr.length > 6 ? 17 : 21;
         const heroValW = cv.textWidth(heroValStr, 44, { font: 'map_semibold' });
+        const heroUnitW = heroUnitStr ? cv.textWidth(heroUnitStr, unitSize, { font: 'map_medium' }) : 0;
         const heroBoltH = 28;
         const heroBoltW = hero.bolt ? (boltWidth(heroBoltH) + 5) : 0;
-        const rx = drawL1 ? Math.max(baseRx, 6 + heroBoltW + Math.ceil(heroValW)) : baseRx;
+        let rx;
+        if (centerHero && drawL1) {
+            const totalW = heroBoltW + heroValW + (heroUnitW > 0 ? (7 + heroUnitW) : 0);
+            const x0 = Math.max(4, Math.round((cv.w - totalW) / 2));
+            rx = Math.round(x0 + heroBoltW + heroValW);
+        } else {
+            rx = drawL1 ? Math.max(baseRx, 6 + heroBoltW + Math.ceil(heroValW)) : baseRx;
+        }
         if (drawL1) {
             if (hero.bolt) {
                 const bx = Math.max(4, Math.round(rx - heroValW - heroBoltW));
                 drawLightningBolt(cv, bx, 13, heroCol, heroBoltH);
             }
             drawTextOutline(cv, heroValStr, rx, 43, 44, heroInk, { font: 'map_semibold', align: 'right' });
-            const unitSize = String(hero.unit || '').length > 6 ? 17 : 21;
-            drawTextOutline(cv, hero.unit, rx + 7, 39, unitSize, unitInk, { font: 'map_medium', align: 'left' });
+            if (heroUnitStr) {
+                drawTextOutline(cv, heroUnitStr, rx + 7, 39, unitSize, unitInk, { font: 'map_medium', align: 'left' });
+            }
         }
 
         const line2Y = drawL1 ? 75 : 44;
@@ -6809,7 +6856,8 @@ class OverlayRenderer {
         this._ensureLayerCanvas(lRw);
         const now = typeof nowMs === 'number' && isFinite(nowMs) ? nowMs : Date.now();
         const media = this._resolveMediaDisplayTitle(mediaSnap || null, now);
-        const showMediaBackdrop = s.mediaBackdrop !== false;
+        const isExpandedBezelMap = s.mapHostMode === 'fullview_dials' || Boolean(this.cr && this.bezelMaskMode === 'g06_bezel');
+        const showMediaBackdrop = !isExpandedBezelMap && s.mediaBackdrop !== false;
         const showMediaAlbum = s.mediaShowAlbum === true;
         const hasAlbumLine = Boolean(showMediaAlbum && media && media.active && media.title && media.album);
         const isIce = Boolean(ctx.isIce);

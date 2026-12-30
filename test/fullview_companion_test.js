@@ -672,7 +672,7 @@ function testFullviewUpstreamPatcherAndExtraCatalog() {
   assert.ok(fs.readFileSync(path.join(crDir, 'src', 'server.cpp'), 'utf8').includes('"host_mask"'));
   assert.ok(fs.readFileSync(path.join(crDir, 'src', 'server.cpp'), 'utf8').includes('"host_mask_bezel"'));
   assert.ok(fs.readFileSync(path.join(crDir, 'src', 'compositor.cpp'), 'utf8').includes('host mask shader unavailable'));
-  assert.ok(vlCppOut.includes('u_mask.x > 3.5') && vlCppOut.includes('smoothstep(3.2, 4.2, sd)') && vlCppOut.includes('bezelIn'));
+  assert.ok(vlCppOut.includes('u_mask.x > 3.5') && vlCppOut.includes('smoothstep(8.2, 9.6, sd)') && vlCppOut.includes('bezelIn') && vlCppOut.includes('outerBlack'));
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(crDir, 'component.json'), 'utf8')).uninstallable, true);
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(wocDir, 'component.json'), 'utf8')).uninstallable, true);
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(wocAppDir, 'package', 'package.json'), 'utf8')).version, '0.7.1');
@@ -756,14 +756,14 @@ function testOverlayRendererFullviewMapHost() {
   r.render(model, { enabled: true, clusterSlotMode: 'panel_only', mapHostMode: 'fullview_dials' }, 960);
   assert.strictEqual(r.lastSummary.showClusterSpeed, false, 'cold-boot guard must suppress auto speed before map hosting is live');
 
-  // 1b. Once hosting reports live, default fullview_dials sends 1768x624 (x=76..1844, y=26..650) mask_mode: 4 (hard-edge G06 bezel, zero feather) and auto-enables speed overlay
+  // 1b. Once hosting reports live, default fullview_dials sends 1776x632 (x=72..1848, y=22..654) mask_mode: 4 (hard-edge G06 bezel + 5px black outer skirt) and auto-enables speed overlay
   r.cr.emit('hosting', 'map', { state: 'live' });
   r.render(model, { enabled: true, clusterSlotMode: 'panel_only', mapHostMode: 'fullview_dials' }, 1000);
   assert.ok(calls.hosts.length >= 1);
   const lastHost = calls.hosts[calls.hosts.length - 1];
   assert.strictEqual(lastHost.into, 'panel');
   assert.deepStrictEqual(lastHost.opts, {
-    target: 'map', x: 76, y: 26, w: 1768, h: 624, src_x: 0, src_y: 36, src_w: 1088, src_h: 384, shown: 1, mask_mode: 4, mask_feather: 0
+    target: 'map', x: 72, y: 22, w: 1776, h: 632, src_x: 0, src_y: 34, src_w: 1088, src_h: 386, shown: 1, mask_mode: 4, mask_feather: 0
   });
   assert.strictEqual(calls.effects.filter((e) => e && e.w >= 1000).length, 0, 'video-shader cutout must NOT create any separate effect mask layer');
   assert.strictEqual(r.lastSummary.bezelMaskMode, 'g06_bezel');

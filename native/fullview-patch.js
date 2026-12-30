@@ -16,7 +16,7 @@ const path = require('path');
 const UPSTREAM_PINS = {
   idriveAppsRepo: 'robertnisipeanu/idrive-apps',
   idriveAppsCommit: '2cafdd61153b2b285aa34c2ba6c79347f2b53926',
-  clusterRenderVersion: '2.9.17',
+  clusterRenderVersion: '2.9.18',
   wazeOnClusterVersion: '2.9.19',
   robertnWazeAppVersion: '0.7.1'
 };
@@ -94,24 +94,25 @@ const MASK_VIDEO_SHADERS_CPP = [
   '            if (ax < 500.0 && wy > 80.0 && wy < 614.0) {',
   '                ma = 1.0;',
   '            } else {',
-  '                float topY = 31.5028 + 0.00012618 * ax * ax;',
+  '                float topY = 29.5 + 0.00012618 * ax * ax;',
   '                float dTop = 0.00025236 * ax;',
   '                float sdTop = (topY - wy) / sqrt(1.0 + dTop * dTop);',
-  '                float sdUp = (ax - 757.4757) * 0.68013 + (wy - 180.0) * (-0.73309);',
-  '                float sdLo = (ax - 815.0) * 0.86173 + (wy - 474.3253) * 0.50736;',
-  '                float sdBot = wy - 641.5;',
+  '                float sdUp = (ax - 761.0) * 0.68013 + (wy - 180.0) * (-0.73309);',
+  '                float sdLo = (ax - 818.5) * 0.86173 + (wy - 474.3253) * 0.50736;',
+  '                float sdBot = wy - 645.0;',
   '                float sd = -smin_m(-sdTop, -sdUp, 70.0271);',
   '                sd = -smin_m(-sd, -sdLo, 131.0954);',
   '                sd = -smin_m(-sd, -sdBot, 89.9769);',
-  '                ma = 1.0 - smoothstep(3.2, 4.2, sd);',
+  '                ma = 1.0 - smoothstep(8.2, 9.6, sd);',
   '                float bezelIn = smoothstep(-4.4, -3.2, sd);',
+  '                float outerBlack = smoothstep(3.2, 4.4, sd);',
   '                if (bezelIn > 0.001 && ma > 0.001) {',
   '                    float bu = clamp(sd * 0.25, -1.0, 1.0);',
   '                    float bRidge = exp(-pow((bu + 0.14) * 2.5, 2.0));',
   '                    float bBody = sqrt(max(0.0, 1.0 - bu * bu * 0.84));',
   '                    float bSheen = 0.82 + 0.18 * cos((wx - 960.0) * 0.0040) * cos((wy - 160.0) * 0.0030) + 0.08 * sin((wx - 960.0) * 0.0085);',
   '                    float bLum = clamp((0.28 + 0.45 * bBody + 0.42 * bRidge) * bSheen, 0.0, 1.0);',
-  '                    vec3 bCol = vec3(0.949, 0.969, 1.0) * bLum;',
+  '                    vec3 bCol = mix(vec3(0.949, 0.969, 1.0) * bLum, vec3(0.0), outerBlack);',
   '                    rgb = mix(rgb, bCol, bezelIn);',
   '                }',
   '            }',
@@ -265,24 +266,25 @@ void main() {
             if (ax < 500.0 && wy > 80.0 && wy < 614.0) {
                 ma = 1.0;
             } else {
-                float topY = 31.5028 + 0.00012618 * ax * ax;
+                float topY = 29.5 + 0.00012618 * ax * ax;
                 float dTop = 0.00025236 * ax;
                 float sdTop = (topY - wy) / sqrt(1.0 + dTop * dTop);
-                float sdUp = (ax - 757.4757) * 0.68013 + (wy - 180.0) * (-0.73309);
-                float sdLo = (ax - 815.0) * 0.86173 + (wy - 474.3253) * 0.50736;
-                float sdBot = wy - 641.5;
+                float sdUp = (ax - 761.0) * 0.68013 + (wy - 180.0) * (-0.73309);
+                float sdLo = (ax - 818.5) * 0.86173 + (wy - 474.3253) * 0.50736;
+                float sdBot = wy - 645.0;
                 float sd = -smin_m(-sdTop, -sdUp, 70.0271);
                 sd = -smin_m(-sd, -sdLo, 131.0954);
                 sd = -smin_m(-sd, -sdBot, 89.9769);
-                ma = 1.0 - smoothstep(3.2, 4.2, sd);
+                ma = 1.0 - smoothstep(8.2, 9.6, sd);
                 float bezelIn = smoothstep(-4.4, -3.2, sd);
+                float outerBlack = smoothstep(3.2, 4.4, sd);
                 if (bezelIn > 0.001 && ma > 0.001) {
                     float bu = clamp(sd * 0.25, -1.0, 1.0);
                     float bRidge = exp(-pow((bu + 0.14) * 2.5, 2.0));
                     float bBody = sqrt(max(0.0, 1.0 - bu * bu * 0.84));
                     float bSheen = 0.82 + 0.18 * cos((wx - 960.0) * 0.0040) * cos((wy - 160.0) * 0.0030) + 0.08 * sin((wx - 960.0) * 0.0085);
                     float bLum = clamp((0.28 + 0.45 * bBody + 0.42 * bRidge) * bSheen, 0.0, 1.0);
-                    vec3 bCol = vec3(0.949, 0.969, 1.0) * bLum;
+                    vec3 bCol = mix(vec3(0.949, 0.969, 1.0) * bLum, vec3(0.0), outerBlack);
                     c = mix(c, bCol, bezelIn);
                 }
             }
