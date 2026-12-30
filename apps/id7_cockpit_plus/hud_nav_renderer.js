@@ -1036,8 +1036,7 @@ function drawHudLaneLayer(cv, row, opts) {
     }
     const mid = Math.round(cv.w / 2);
     const compact = Boolean(opts && opts.compactArrows);
-    const light = compact && opts && opts.lightGlass;
-    const col = compact ? (light ? [21,32,43,255] : [255,255,255,255]) : [242,245,250,255], dim = compact ? (light ? [112,125,137,255] : [140,145,153,255]) : [130,142,158,210];
+    const col = compact ? [255,255,255,255] : [242,245,250,255], dim = compact ? [140,145,153,255] : [130,142,158,210];
     if (cv.h >= 96 && (row.next || row.anim)) {
         drawGuidanceRows(cv, { lanes: row }, mid, col, dim, row.lanes.length,
             row.next, row.anim, 16, cv.h - 30);

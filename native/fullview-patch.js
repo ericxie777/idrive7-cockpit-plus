@@ -16,7 +16,7 @@ const path = require('path');
 const UPSTREAM_PINS = {
   idriveAppsRepo: 'robertnisipeanu/idrive-apps',
   idriveAppsCommit: '2cafdd61153b2b285aa34c2ba6c79347f2b53926',
-  clusterRenderVersion: '2.9.12',
+  clusterRenderVersion: '2.9.13',
   wazeOnClusterVersion: '2.9.15',
   robertnWazeAppVersion: '0.7.1'
 };
@@ -90,7 +90,35 @@ const MASK_VIDEO_SHADERS_CPP = [
   '        float wy = u_mask.w + v_uv.y * u_mask_sz.y;',
   '        float ax = abs(wx - 960.0);',
   '        float fPx = clamp(u_mask.y > 1.0 ? u_mask.y : 52.0, 28.0, 160.0);',
-  '        if (u_mask.x < 1.5) {',
+  '        if (u_mask.x > 3.5) {',
+  '            if (ax < 580.0 && wy > 92.0 && wy < 628.0) {',
+  '                ma = 1.0;',
+  '            } else {',
+  '                float halfW;',
+  '                float dHalf;',
+  '                if (wy <= 338.0) {',
+  '                    float u = clamp((338.0 - wy) * (1.0 / 243.0), 0.0, 1.25);',
+  '                    float u2 = u * u;',
+  '                    halfW = 864.2 + u2 * (-326.45 + u * (-3.50 + u * (290.10 - 192.38 * u)));',
+  '                    dHalf = u * (-652.90 + u * (-10.50 + u * (1160.40 - 961.90 * u))) * (-1.0 / 243.0);',
+  '                } else {',
+  '                    float v = clamp((wy - 338.0) * (1.0 / 297.0), 0.0, 1.15);',
+  '                    float v2 = v * v;',
+  '                    halfW = 864.2 + v2 * (-413.93 + v * (461.97 + v * (-167.63 - 62.04 * v)));',
+  '                    dHalf = v * (-827.86 + v * (1385.91 + v * (-670.52 - 310.20 * v))) * (1.0 / 297.0);',
+  '                }',
+  '                float sdSide = (ax - halfW) / sqrt(1.0 + dHalf * dHalf);',
+  '                float tTop = clamp(ax * (1.0 / 620.0), 0.0, 1.30);',
+  '                float t2 = tTop * tTop;',
+  '                float topY = 29.46 + t2 * (77.60 + t2 * (-73.51 + 57.24 * t2));',
+  '                float dTop = (tTop * (155.20 + t2 * (-294.04 + 343.44 * t2))) * (1.0 / 620.0);',
+  '                float sdTop = (topY - wy) / sqrt(1.0 + dTop * dTop);',
+  '                float sdBot = wy - 643.0;',
+  '                float sd = -smin_m(-sdSide, -sdTop, 10.0);',
+  '                sd = -smin_m(-sd, -sdBot, 14.0);',
+  '                ma = 1.0 - smoothstep(-0.75, 0.75, sd);',
+  '            }',
+  '        } else if (u_mask.x < 1.5) {',
   '            if (ax < 620.0 - fPx * 1.4 && wy > 112.0 + fPx * 1.2 && wy < 598.0 - fPx) {',
   '                ma = 1.0;',
   '            } else {',
@@ -236,7 +264,35 @@ void main() {
         float wy = u_mask.w + v_uv.y * u_mask_sz.y;
         float ax = abs(wx - 960.0);
         float fPx = clamp(u_mask.y > 1.0 ? u_mask.y : 52.0, 28.0, 160.0);
-        if (u_mask.x < 1.5) {
+        if (u_mask.x > 3.5) {
+            if (ax < 580.0 && wy > 92.0 && wy < 628.0) {
+                ma = 1.0;
+            } else {
+                float halfW;
+                float dHalf;
+                if (wy <= 338.0) {
+                    float u = clamp((338.0 - wy) * (1.0 / 243.0), 0.0, 1.25);
+                    float u2 = u * u;
+                    halfW = 864.2 + u2 * (-326.45 + u * (-3.50 + u * (290.10 - 192.38 * u)));
+                    dHalf = u * (-652.90 + u * (-10.50 + u * (1160.40 - 961.90 * u))) * (-1.0 / 243.0);
+                } else {
+                    float v = clamp((wy - 338.0) * (1.0 / 297.0), 0.0, 1.15);
+                    float v2 = v * v;
+                    halfW = 864.2 + v2 * (-413.93 + v * (461.97 + v * (-167.63 - 62.04 * v)));
+                    dHalf = v * (-827.86 + v * (1385.91 + v * (-670.52 - 310.20 * v))) * (1.0 / 297.0);
+                }
+                float sdSide = (ax - halfW) / sqrt(1.0 + dHalf * dHalf);
+                float tTop = clamp(ax * (1.0 / 620.0), 0.0, 1.30);
+                float t2 = tTop * tTop;
+                float topY = 29.46 + t2 * (77.60 + t2 * (-73.51 + 57.24 * t2));
+                float dTop = (tTop * (155.20 + t2 * (-294.04 + 343.44 * t2))) * (1.0 / 620.0);
+                float sdTop = (topY - wy) / sqrt(1.0 + dTop * dTop);
+                float sdBot = wy - 643.0;
+                float sd = -smin_m(-sdSide, -sdTop, 10.0);
+                sd = -smin_m(-sd, -sdBot, 14.0);
+                ma = 1.0 - smoothstep(-0.75, 0.75, sd);
+            }
+        } else if (u_mask.x < 1.5) {
             if (ax < 620.0 - fPx * 1.4 && wy > 112.0 + fPx * 1.2 && wy < 598.0 - fPx) {
                 ma = 1.0;
             } else {
@@ -838,6 +894,12 @@ function patchHostVideoMask(crDir) {
     );
     vlCpp = replaceExactOrThrow(
       vlCpp,
+      '    const float a = opaque_ ? drawn_params().opacity * fade_ : 0.0f;',
+      '    const float a = (opaque_ && (!edge_.has_mask() || masked_quads_)) ? drawn_params().opacity * fade_ : 0.0f;',
+      'src/video_layer.cpp set_opacity fail-closed'
+    );
+    vlCpp = replaceExactOrThrow(
+      vlCpp,
       '    blocks_shown_ = parked_ = false;',
       '    blocks_shown_ = parked_ = masked_quads_ = false;',
       'src/video_layer.cpp detach'
@@ -902,6 +964,12 @@ function patchHostVideoMask(crDir) {
     );
     comp = replaceExactOrThrow(
       comp,
+      '    LayerHost &l = layer_hosts_[std::make_pair(hosted, owner)];',
+      '    if (h.edge.has_mask() && !mask_effects())\n        return refuse("host mask shader unavailable");\n    LayerHost &l = layer_hosts_[std::make_pair(hosted, owner)];',
+      'src/compositor.cpp host_layers fail-closed'
+    );
+    comp = replaceExactOrThrow(
+      comp,
       [
         '                if (ed.on() && !edge_effects())',
         '                    ed = VideoEdge();',
@@ -913,10 +981,8 @@ function patchHostVideoMask(crDir) {
         '                if (ed.on() && !edge_effects())',
         '                    ed.top = ed.bottom = ed.fade = ed.dim = ed.blur = 0;',
         '                int mask_blk = 0;',
-        '                if (ed.has_mask()) {',
-        '                    if (!mask_effects() || !(mask_blk = video->dictionary() ? mask_fx_[2] : mask_fx_[1]))',
-        '                        ed.mask_mode = 0;',
-        '                }',
+        '                if (ed.has_mask() && mask_effects())',
+        '                    mask_blk = video->dictionary() ? mask_fx_[2] : mask_fx_[1];',
         '                if (video->set_edge(ed, edge_fx_[0], edge_fx_[video->dictionary() ? 2 : 1], mask_fx_[0], mask_blk)) {'
       ].join('\n'),
       'src/compositor.cpp arrange'
@@ -943,7 +1009,7 @@ function patchHostVideoMask(crDir) {
     srv = replaceExactOrThrow(
       srv,
       '{"host_edge", "1"},',
-      '{"host_edge", "1"},\n                                 {"host_mask", "1"},',
+      '{"host_edge", "1"},\n                                 {"host_mask", "1"},\n                                 {"host_mask_bezel", "1"},',
       'src/server.cpp hello'
     );
     srv = replaceExactOrThrow(
@@ -956,7 +1022,7 @@ function patchHostVideoMask(crDir) {
       ].join('\n'),
       [
         '    static const char *const edge_keys[] = {"edge_top", "edge_bottom", "edge_fade", "edge_dim", "edge_blur", "mask_mode", "mask_feather"};',
-        '    static const double edge_max[] = {720, 720, 360, 4096, 32, 3, 160};',
+        '    static const double edge_max[] = {720, 720, 360, 4096, 32, 4, 160};',
         '    double ev[7] = {0, 0, 0, 0, 0, 0, 52};',
         '    for (size_t i = 0; i < 7; i++)'
       ].join('\n'),
@@ -1584,6 +1650,21 @@ function patchCompositorFullviewTests(crDir) {
       '        const bool hasMaskOnBlk = g && block_quad && g->shown.quads.count(block_quad) && g->shown.quads.at(block_quad).uniforms.count("u_mask");',
       '        ok(reject ? "1632x720 host_mask stays active on fallback direct blocks" : "1632x720 host_mask active on both atlas and indexed dictionary blocks",',
       '           hasMaskOnAtlas && hasMaskOnBlk && (reject ? !g->shown.quads.at(block_quad).uniforms.count("u_indexed") : g->shown.quads.at(block_quad).uniforms.at("u_indexed")[0] == 1.0f));',
+      '    }',
+      '    {',
+      '        CompositorLimits lim;',
+      '        lim.pixel_bytes = 24u << 20;',
+      '        Rig r(2000 * 1024, lim);',
+      '        r.gpu.reject = "u_mask";',
+      '        std::string err;',
+      '        Host h;',
+      '        h.rect = R(76, 26, 1768, 624);',
+      '        h.src = R(0, 36, W, 384);',
+      '        h.shown = true;',
+      '        h.edge.mask_mode = 4;',
+      '        h.edge.mask_feather = 0;',
+      '        ok("host_layers refuses masked host when mask shader fails to compile (fail-closed)",',
+      '           !r.comp->host_layers(2, r.panel, r.map, h, &err) && err.find("mask") != std::string::npos);',
       '    }',
       '}',
       '',

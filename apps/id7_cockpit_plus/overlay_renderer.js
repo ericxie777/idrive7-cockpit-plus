@@ -254,10 +254,6 @@ const SPEED_BASE = { x: 350, y: 318, w: 264, h: 108 };
 const GEAR_BADGE_BASE = { x: 460, y: 472, w: 76, h: 40 };
 // Top-center 5AU camera pocket iOS turn card (stock OEM KOMBI4 already renders bottom lane bar)
 const TURN_CARD_BASE = { x: 760, y: 18, w: 400, h: 110 };
-// Fixed screen-space anchor estimated from supplied KOMBI photos.
-// Preserve the center at (960,105); fit the refined approximately 3.1:1 silhouette within the same canvas.
-// Real-car verification is still required; do not follow card offsets.
-const M_BADGE_BASE = { x: 916, y: 89, w: 88, h: 32 };
 // Bottom-center iOS arrival ETA capsule (lifted +20px to clear parked 'Total ... km' odometer row)
 const ETA_PILL_BASE = { x: 760, y: 628, w: 400, h: 46 };
 
@@ -287,7 +283,7 @@ const MAP_ETA_PILL_BASE = { x: 364, y: 422, w: 360, h: 44 };
 const CLUSTER_LAYER_NAMES = ['below_speed', 'gear_d', 'brake_rail', 'corner_left', 'corner_right'];
 const PANEL_ALL_LAYERS = [
     'below_speed', 'gear_d', 'gear_badge', 'cabin_temp', 'brake_rail', 'corner_left', 'corner_right',
-    'hv_soc_gauge', 'right_widget', 'speed', 'cluster_m_badge', 'guidance_turn_card', 'eta_pill', 'cluster_cid_lane',
+    'hv_soc_gauge', 'right_widget', 'speed', 'guidance_turn_card', 'eta_pill', 'cluster_cid_lane',
 ];
 const MAP_LAYER_NAMES = ['map_speed', 'map_left', 'map_right'];
 const MAP_NAV_LAYER_NAMES = ['map_turn_card', 'map_eta_pill'];
@@ -325,8 +321,7 @@ function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 function resolvePlateStyle(val, defStyle) {
     if (val === 'none' || val === false) return 'none';
-    if (val === 'ios_glass_day' || val === 'ios_glass_night') return 'ios_glass';
-    if (val === 'ios_glass' || val === 'glass' || val === 'glass_light' || val === 'glass_frost' || val === 'outline_only') return val;
+    if (val === 'glass' || val === 'glass_light' || val === 'glass_frost' || val === 'outline_only') return val;
     if (val === true) return defStyle || 'glass_light';
     return defStyle || 'glass_light';
 }
@@ -550,63 +545,6 @@ function paintRadialGlow(cv, cx, cy, radius, rgb, peakAlpha) {
  *   - 'outline_only' : ultra-clear tint + crisp 1.5px hairline border
  *   - 'none'         : frameless (zero plate drawn)
  */
-// Cached neutral glass with continuous rounded corners and directional reflections.
-// RGBA is straight alpha; no map sampling, blur or native dependencies.
-const iosGlassCache = new Map();
-let iosGlassBytes = 0;
-const IOS_GLASS_CACHE_LIMIT = 2 * 1024 * 1024;
-function iosGlassTexture(w, h, radius, kind) {
-    const pill = kind === 'pill';
-    const r = Math.max(2, Math.min(Math.round(radius), Math.floor(Math.min(w, h) / 2)));
-    const key = [w, h, r, kind].join(':');
-    if (iosGlassCache.has(key)) {
-        const hit = iosGlassCache.get(key);
-        iosGlassCache.delete(key);
-        iosGlassCache.set(key, hit);
-        return hit;
-    }
-    const tex = new Canvas(w, h);
-    const d = tex.d;
-    const exponent = pill ? 2 : 3.4;
-    const baseAlpha = 151;
-    for (let y = 0; y < h; y++) {
-        const v = (y + .5) / h;
-        const dy = Math.abs(y + .5 - h / 2) - (h / 2 - r);
-        for (let x = 0; x < w; x++) {
-            const u = (x + .5) / w;
-            const dx = Math.abs(x + .5 - w / 2) - (w / 2 - r);
-            const qx = Math.max(dx, 0), qy = Math.max(dy, 0);
-            const dist = (qx && qy ? Math.pow(Math.pow(qx, exponent) + Math.pow(qy, exponent), 1 / exponent) : Math.max(qx, qy)) +
-                Math.min(Math.max(dx, dy), 0) - r;
-            const coverage = clamp(.5 - dist, 0, 1);
-            if (!coverage) continue;
-            const topLeft = Math.exp(-((u + .05) * (u + .05) * 5 + (v - .05) * (v - .05) * 14));
-            const bottomRight = Math.exp(-((u - 1.04) * (u - 1.04) * 7 + (v - .96) * (v - .96) * 12));
-            const diagonal = Math.exp(-Math.pow((u + .52 * v - 1.15) / .32, 2));
-            const top = Math.exp(-v * 13);
-            const edge = Math.exp(-Math.max(0, -dist) / 1.8) *
-                (.50 * topLeft + .34 * bottomRight + .08 * top);
-            const lift = 16 * topLeft + 13 * bottomRight + 7 * diagonal + 6 * top + 57 * edge;
-            const a = Math.round(coverage * clamp(baseAlpha + 2 * topLeft + 2 * bottomRight + 6 * edge, 0, 248));
-            const i = (y * w + x) * 4;
-            d[i] = Math.round(clamp(36 + lift, 0, 255));
-            d[i+1] = Math.round(clamp(39 + lift, 0, 255));
-            d[i+2] = Math.round(clamp(44 + lift, 0, 255));
-            d[i+3] = a;
-        }
-    }
-    if (d.length <= IOS_GLASS_CACHE_LIMIT) {
-        while (iosGlassBytes + d.length > IOS_GLASS_CACHE_LIMIT && iosGlassCache.size) {
-            const first = iosGlassCache.keys().next().value;
-            iosGlassBytes -= iosGlassCache.get(first).d.length;
-            iosGlassCache.delete(first);
-        }
-        iosGlassCache.set(key, tex);
-        iosGlassBytes += d.length;
-    }
-    return tex;
-}
-
 function paintNaturalGlassPlate(cv, radius, opts) {
     const o = opts || {};
     const style = o.style === 'none' ? 'none' : (o.style || 'glass');
@@ -621,15 +559,6 @@ function paintNaturalGlassPlate(cv, radius, opts) {
     const h = bh - inset * 2;
     if (w <= 4 || h <= 4) return;
     const r = Math.min(Math.max(4, radius || 16), Math.floor(Math.min(w, h) / 2));
-    if (style === 'ios_glass' || style === 'ios_glass_day') {
-        const kind = o.kind || 'card';
-        const glassR = kind === 'pill' ? Math.floor(h / 2) :
-            (kind === 'lane' ? Math.round(h * .39) : Math.round(h * .23));
-        const tight = kind === 'turn' || kind === 'lane';
-        const glassH = tight ? bh : h;
-        cv.blit(iosGlassTexture(w, glassH, Math.min(glassR, kind === 'media' ? 32 : 48), kind), bx + inset, by + (tight ? 0 : inset));
-        return;
-    }
 
     let fillRgb = [10, 12, 16];
     let alpha = typeof o.alpha === 'number' ? o.alpha : 168;
@@ -686,10 +615,7 @@ function paintNaturalGlassPlate(cv, radius, opts) {
         }
     }
 
-    // Keep the explicit outline-only setting available. Filled plates have no rim.
-    if (style === 'outline_only') {
-        cv.strokeRoundRect(bx + inset, by + inset, w, h, r, rimWidth, rimCol);
-    }
+    cv.strokeRoundRect(bx + inset, by + inset, w, h, r, rimWidth, rimCol);
 }
 
 function fillSlantBar(cv, x0, y, w, h, fillW, col) {
@@ -1281,6 +1207,7 @@ class OverlayRenderer {
         this.hostModeActive = 'native';
         this.crHostLayers = false;
         this.crHostMask = false;
+        this.crHostMaskBezel = false;
         this.crRenderState = false;
         this.crTexts = false;
         this._speedGpu = null;
@@ -1315,18 +1242,21 @@ class OverlayRenderer {
     }
 
     _fullviewHostRect() {
-        // Crop hosted map vertically to the visible contour band (y=76..616, matching topY=86..112 & botY=598..606)
-        // with 1:1 aspect ratio so VPP/packed upload drops 25% invisible rows and GPU shading drops 19% at zero visual cost.
+        // Calibrated G06 white-bezel inner contour spans x=95..1825, y=30..643.
+        // Host into (76, 26, 1768, 624) with exact 13:12 isotropic crop (1632x576 of 1632x720,
+        // or 1088x384 at y=36 of 1088x480) for 0% aspect distortion and 4x4-aligned block dimensions.
         const ms = this._parseMapTargetSize();
-        const dstY = 76;
-        const dstH = 540;
-        const srcY = Math.max(0, Math.min(ms.h - 32, Math.floor((ms.h * dstY) / 720) & ~1));
-        const srcH = Math.max(32, Math.min(ms.h - srcY, Math.floor((ms.h * dstH) / 720) & ~1));
+        const dstX = 76;
+        const dstY = 26;
+        const dstW = 1768;
+        const dstH = 624;
+        const srcY = Math.max(0, Math.min(ms.h - 32, Math.round((ms.h * 54) / 720) & ~1));
+        const srcH = Math.max(32, Math.min(ms.h - srcY, Math.round((ms.h * 576) / 720) & ~1));
         return {
             target: 'map',
-            x: 144,
+            x: dstX,
             y: dstY,
-            w: 1632,
+            w: dstW,
             h: dstH,
             src_x: 0,
             src_y: srcY,
@@ -1370,25 +1300,24 @@ class OverlayRenderer {
         this.userMapMode = cleanMode;
         // ClusterRender replays queued hosts before emitting ready. A host
         // queued before hello would cover the dials without a shader mask.
+        // Require explicit host_mask_bezel capability for the calibrated G06 hard-edge contour.
         const canShaderHost = Boolean(panelAllowed) &&
-            (!this.cr || (this.ready && this.crHostLayers && this.crHostMask));
+            (!this.cr || (this.ready && this.crHostLayers && this.crHostMask && this.crHostMaskBezel));
         let effectiveMode = 'native';
         let maskModeNum = 0;
         if (canShaderHost && cleanMode === 'fullview_dials') {
             effectiveMode = 'fullview_dials';
-            maskModeNum = this.crHostMask ? 1 : 0;
+            maskModeNum = (!this.cr || this.crHostMaskBezel) ? 4 : 0;
         }
         this.hostModeActive = effectiveMode;
 
         const wantsHost = effectiveMode !== 'native';
-        const featherPx = featherMode === 'tight' ? 36
-            : (featherMode === 'wide' ? 84
-                : (featherMode === 'custom' ? clamp(Math.round(Number(customFeatherPx) || 52), 28, 160) : 52));
-        this.mapFeatherPx = featherPx;
-        this.bezelMaskMode = maskModeNum === 1 ? 'dials' : (maskModeNum === 2 ? 'center' : (maskModeNum === 3 ? 'standby' : 'off'));
+        const featherPx = 0;
+        this.mapFeatherPx = 0;
+        this.bezelMaskMode = maskModeNum === 4 ? 'g06_bezel' : 'off';
         if (!this.cr) return;
 
-        const key = effectiveMode + '|' + maskModeNum + '|' + featherPx + '|' + (this.crHostMask ? '1' : '0');
+        const key = effectiveMode + '|' + maskModeNum + '|' + (this.crHostMaskBezel ? '1' : '0');
         let needReconcile = false;
         if (wantsHost && !sleeping) {
             if (this.ready && this.wazeShowing && !this.isMapHostedLive()) {
@@ -1882,6 +1811,7 @@ class OverlayRenderer {
             this.targets = cr.targets || '';
             this.crHostLayers = Boolean(cr.hostLayers);
             this.crHostMask = Boolean(cr.hostMask);
+            this.crHostMaskBezel = Boolean(cr.hostMaskBezel);
             this.crRenderState = Boolean(cr.renderState);
             this.crTexts = Boolean(cr.texts);
             if (!this.crTexts && this._speedGpu) {
@@ -1955,6 +1885,7 @@ class OverlayRenderer {
             this.connected = false;
             this.crHostLayers = false;
             this.crHostMask = false;
+            this.crHostMaskBezel = false;
             this.crRenderState = false;
             this.crTexts = false;
             this.hostingState = '';
@@ -1971,6 +1902,13 @@ class OverlayRenderer {
             const msg = op + ' ref=' + ref + ': ' + reason;
             if (this.refused.length < 16) this.refused.push(msg);
             this.log.warn('cluster-render refused ' + msg);
+            if (op === 'host') {
+                this.crHostMask = false;
+                this.crHostMaskBezel = false;
+                this.hostModeActive = 'native';
+                this.bezelMaskMode = 'off';
+                this.hostConfigKey = '';
+            }
             if (this._marqueeGpu && (ref === this._marqueeGpu.assetRef || ref === this._marqueeGpu.effectRef)) {
                 this._failoverMarqueeGpu('refused:' + op + ':' + reason);
             }
@@ -2050,7 +1988,7 @@ class OverlayRenderer {
         }
         const wantHostMode = (panelAllowed && !isOuterOnlyMode) ? rawMapMode : 'native';
         const sleeping = Boolean(t.carLocked || t.huPowerOff);
-        this._syncMapHost(wantHostMode, s.mapBezelFeather || 'standard', false, panelAllowed && !isOuterOnlyMode, s.mapBezelFeatherCustomPx, now, sleeping);
+        this._syncMapHost(wantHostMode, 'none', false, panelAllowed && !isOuterOnlyMode, 0, now, sleeping);
         this._syncNativeMapZoom(s.nativeMapZoom);
 
         const hudCalibActive = Boolean(model.hudCalibActive);
@@ -2207,11 +2145,10 @@ class OverlayRenderer {
         const turnCardAlign = 'center';
         const turnCardTextOffsetX = clamp(Math.round(Number(s.turnCardTextOffsetX) || 0), -80, 80);
         const etaPillScale = scaleFactorOf(s.etaPillScale);
-        const glassResolve = resolvePlateStyle;
-        const speedPlate = glassResolve(s.speedPlate, 'ios_glass');
-        const belowSpeedPlate = resolvePlateStyle(s.belowSpeedPlate === 'ios_glass' ? 'none' : s.belowSpeedPlate, 'none');
-        const turnCardPlate = glassResolve(s.turnCardPlate, 'ios_glass');
-        const etaPillPlate = glassResolve(s.etaPillPlate, 'ios_glass');
+        const speedPlate = resolvePlateStyle(s.speedPlate, 'none');
+        const belowSpeedPlate = resolvePlateStyle(s.belowSpeedPlate, 'none');
+        const turnCardPlate = resolvePlateStyle(s.turnCardPlate, 'glass_light');
+        const etaPillPlate = resolvePlateStyle(s.etaPillPlate, 'glass_light');
         const cornerRightMode = resolveCornerRightMode(s.cornerRightDisplay, profile, t, hvSocGaugeEnabled);
         const rightWidgetMode = s.rightWidgetMode || (((s.widgetMedia !== false ? 'M' : '') + (s.widgetTrip !== false ? 'T' : '') + (s.widgetTpms ? 'P' : '')) || 'off');
         const hudHeadwayMode = s.hudHeadway || 'full';
@@ -2471,11 +2408,6 @@ class OverlayRenderer {
 
         const showClusterSpeed = Boolean(panelAllowed && clusterSpeedEnabled);
         const showPanelTurnCard = Boolean(allowPanelNav && clusterTurnCardEnabled && turnCardGuide);
-        // Opt-in only, for unobstructed clusters. Yield with the existing panel,
-        // including alert, popup, lock and power-down states.
-        const showPanelMBadge = Boolean(s.clusterMBadge === true && panelAllowed &&
-            rawMapMode === 'fullview_dials' && mapVisible && !rawAlert && !hudPopup &&
-            !safeMinimal && !t.mdriveActive && !t.carLocked && !t.huPowerOff);
         const clusterEtaObj = (routeOn && hn && hn.eta && (hn.eta.text || typeof hn.eta.remainMeters === 'number')) ? hn.eta : null;
         const showPanelEtaPill = Boolean(allowPanelNav && clusterEtaEnabled && clusterEtaObj);
         const showNativeMapTurnCard = Boolean(allowNativeMapNav && clusterTurnCardEnabled && turnCardGuide);
@@ -2504,7 +2436,7 @@ class OverlayRenderer {
             laneGrid,
             showHud, showHudMain, showOwnHudNav, showHudRoad, showHudHeadway, hudHeadwayMode,
             showHvSocGauge, showCabinTemp,
-            showClusterSpeed, showClusterTurnCard, showClusterEtaPill, showNativeMapTurnCard, showNativeMapEtaPill, showPanelMBadge,
+            showClusterSpeed, showClusterTurnCard, showClusterEtaPill, showNativeMapTurnCard, showNativeMapEtaPill,
             mapVisible, mapHeld, independentPanel, mapSlotLocked: this.mapSlotLocked,
             turnCardReason: showClusterTurnCard ? 'shown' : !routeOn ? 'no_route' :
                 !clusterTurnCardEnabled ? 'disabled' : !mapVisible ? 'no_map' :
@@ -2520,10 +2452,11 @@ class OverlayRenderer {
             standbyRescue: this.standbyRescue,
             crHostLayers: this.crHostLayers,
             crHostMask: this.crHostMask,
+            crHostMaskBezel: this.crHostMaskBezel,
             crRenderState: this.crRenderState,
             bezelMaskMode: this.bezelMaskMode,
             clusterProfile: rawClusterProfile,
-            mapFeatherPx: this.mapFeatherPx || 52,
+            mapFeatherPx: this.mapFeatherPx || 0,
             hostingState: this.hostingState,
             hostingReason: this.hostingReason,
             mapHostedInto: this.mapHostedInto,
@@ -2689,25 +2622,6 @@ class OverlayRenderer {
             }
             if (!showPanelTurnCard) {
                 this._setVisible('guidance_turn_card', false);
-            }
-
-            // Fixed anchor; above the map, below navigation (z15) and lanes (z16).
-            if (showPanelMBadge) {
-                const overlap = showPanelTurnCard && panelTurnRect &&
-                    M_BADGE_BASE.x < panelTurnRect.x + panelTurnRect.w &&
-                    M_BADGE_BASE.x + M_BADGE_BASE.w > panelTurnRect.x &&
-                    M_BADGE_BASE.y < panelTurnRect.y + panelTurnRect.h &&
-                    M_BADGE_BASE.y + M_BADGE_BASE.h > panelTurnRect.y;
-                const opacity = overlap ? (turnCardPlate === 'none' ? 65 : 175) : 255;
-                const lM = this._ensureOrLocal('cluster_m_badge', Object.assign({ target: 'panel', visible: true, z: 14 }, M_BADGE_BASE));
-                if (lM && (lM._renderedKey !== opacity || (this.cr && !lM.prevBuf))) {
-                    this._paintMBadge(lM.cv, opacity);
-                    lM._renderedKey = opacity;
-                    this._upload('cluster_m_badge');
-                }
-                this._setVisible('cluster_m_badge', true);
-            } else {
-                this._setVisible('cluster_m_badge', false);
             }
 
             // 1a5. Bottom-Center iOS Arrival ETA Capsule (760..1160, 648..694 by default; scalable with GEAR_WIN guard)
@@ -3080,7 +2994,7 @@ class OverlayRenderer {
                     const clk = (clGrid ? ((clusterNativeLaneRow ? 'native|' : 'grid|') + hudNavKey({ lanes: clRow }) + (clMixed ? '|' + cidLaneObj.hash : '')) : (String(cidLaneObj.hash || '') + '|' + cidLaneObj.w + 'x' + cidLaneObj.h)) + '|' + clRect.w + 'x' + clH + '|' + turnCardPlate;
                     if (clk !== this.lastClusterCidLaneKey || (this.cr && !lCl.prevBuf)) {
                         if (clGrid) {
-                            drawHudLaneLayer(lCl.cv, clRow, { compactArrows: true, lightGlass: turnCardPlate === 'ios_glass_day', paintBackground: cv =>
+                            drawHudLaneLayer(lCl.cv, clRow, { compactArrows: true, paintBackground: cv =>
                                 paintNaturalGlassPlate(cv, Math.max(12, Math.round(18 * turnCardScale)), { style: turnCardPlate, kind: 'lane' }) });
                         } else {
                             this._paintCidLaneBar(lCl.cv, cidLaneObj.rgba, cidLaneObj.w, cidLaneObj.h,
@@ -3514,7 +3428,7 @@ class OverlayRenderer {
                 if (kind === 'lane' || kind === 'lane_card') drawHudLaneLayer(cv, {
                     lanes: ['LEFT','STRAIGHT_ON','STRAIGHT_ON','STRAIGHT_ON','RIGHT'].map((dir, j) =>
                         ({ follow: dir, follows: [dir], others: [], hi: j > 0 && j < 4 }))
-                }, kind === 'lane_card' ? { compactArrows: true, lightGlass: turnCardPlate === 'ios_glass_day', paintBackground: c => paintNaturalGlassPlate(c, 16, { style: turnCardPlate, kind: 'lane' }) } : undefined);
+                }, kind === 'lane_card' ? { compactArrows: true, paintBackground: c => paintNaturalGlassPlate(c, 16, { style: turnCardPlate, kind: 'lane' }) } : undefined);
             }
             const blue = [62,192,255,235];
             for (let x = 0; x < cv.w; x += 10) {
@@ -3552,86 +3466,6 @@ class OverlayRenderer {
             existing.rect.y = opts.y;
         }
         return this.layers[name];
-    }
-
-    _paintMBadge(cv, opacity) {
-        cv.clear(COL.clear);
-        // Owner-supplied high-resolution outline reference, with colors and a
-        // softened, shallow bevel based on the supplied instrument photographs.
-        // Narrow transparent seams separate the color fields without a plate.
-        const W=346,H=112;
-        const shapes = [
-            [[65,0],[115,0],[50,112],[0,112]],
-            [[116.0,0],[166,0],[101,112],[51,112]],
-            [[167,0],[217,0],[152,112],[102,112]],
-            [[218,0],[271,0],[271,44],[297.5,0],[346,0],[346,112],
-             [300,112],[300,58],[274,112],[232,112],[232,58],[206,112],[153,112]]
-        ];
-        // Keep the saturated instrument colors, continuous specular highlight,
-        // and brighter white-silver M. No dark chrome band or thick outline.
-        const stops = [
-            [[0,[25,130,190]],[.18,[56,161,216]],[.37,[143,218,250]],[.55,[54,153,204]],[1,[37,132,185]]],
-            [[0,[28,81,145]],[.18,[49,113,176]],[.37,[105,181,226]],[.55,[44,108,175]],[1,[30,88,153]]],
-            [[0,[209,21,38]],[.18,[240,42,55]],[.37,[255,149,139]],[.55,[239,53,63]],[1,[216,28,45]]],
-            [[0,[198,204,208]],[.17,[228,234,235]],[.37,[255,255,252]],[.58,[218,222,219]],[.83,[238,239,234]],[1,[206,211,210]]]
-        ];
-        // Precompute inward edge normals; the shallow beveled facets are
-        // highlighted from the top left, with no separate outer stroke.
-        const edges=shapes.map(p=>p.map((a,j)=>{
-            const b=p[(j+1)%p.length],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.sqrt(dx*dx+dy*dy);
-            return {a,dx,dy,l2:l*l,light:(-.52*dy+.85*dx)/l};
-        }));
-        const bevel=(i,x,y)=>{
-            let nearest=Infinity,light=0;
-            for(const e of edges[i]){
-                const t=clamp(((x-e.a[0])*e.dx+(y-e.a[1])*e.dy)/e.l2,0,1);
-                const dx=x-e.a[0]-t*e.dx,dy=y-e.a[1]-t*e.dy,d=dx*dx+dy*dy;
-                if(d<nearest){nearest=d;light=e.light;}
-            }
-            // A narrow 2.6/112-height bevel is only ~0.63 panel pixels.
-            return Math.max(0,1-Math.sqrt(nearest)/2.6)*light;
-        };
-        const inside = (x,y,p) => {
-            let hit = false;
-            for (let i=0,j=p.length-1;i<p.length;j=i++) {
-                const a=p[i], b=p[j];
-                if ((a[1]>y)!==(b[1]>y) && x < (b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0]) hit=!hit;
-            }
-            return hit;
-        };
-        const shade = (i,t,x,y) => {
-            const p=stops[i];
-            let j=1;
-            while(j<p.length-1 && t>p[j][0]) j++;
-            const a=p[j-1], b=p[j], f=clamp((t-a[0])/(b[0]-a[0]),0,1);
-            const edge=bevel(i,x,y);
-            return a[1].map((v,k)=>{
-                const base=v+(b[1][k]-v)*f;
-                // Restrained diffuse/specular edge shading preserves color.
-                return clamp(base+(edge>=0?(255-base)*.30*edge:base*.20*edge),0,255);
-            });
-        };
-        const scale=Math.min((cv.w-4*cv.w/88)/W,(cv.h-2*cv.h/32)/H);
-        const ox=(cv.w-W*scale)/2, oy=(cv.h-H*scale)/2;
-        const alpha=clamp(Number(opacity)||0,0,255);
-        // Supersample edges and resolve to straight RGBA, including shared stripe boundaries.
-        // Only runs when badge visibility/opacity changes, never every map frame.
-        const n=4, count=n*n;
-        for(let y=0;y<cv.h;y++) for(let x=0;x<cv.w;x++) {
-            let r=0,g=0,b=0,hits=0;
-            for(let sy=0;sy<n;sy++) for(let sx=0;sx<n;sx++) {
-                const px=(x+(sx+.5)/n-ox)/scale, py=(y+(sy+.5)/n-oy)/scale;
-                if(px<0||px>W||py<0||py>H) continue;
-                for(let i=0;i<shapes.length;i++) if(inside(px,py,shapes[i])) {
-                    const c=shade(i,py/H,px,py);r+=c[0];g+=c[1];b+=c[2];hits++;break;
-                }
-            }
-            if(hits) {
-                const at=(y*cv.w+x)*4;
-                cv.d[at]=Math.round(r/hits);cv.d[at+1]=Math.round(g/hits);cv.d[at+2]=Math.round(b/hits);
-                cv.d[at+3]=Math.round(alpha*hits/count);
-            }
-        }
     }
 
     _paintBelowSpeed(cv, hero, heroCol, heroUnitCol, subText, subCol, subBolt, gearStr, reserveGearSlot, heroRightX, showLine1, showLine2, plateStyle) {
@@ -3956,8 +3790,7 @@ class OverlayRenderer {
     _paintRightMedia(cv, media, titleInfoPre, ox, oy, showBackdropOpt, opts) {
         cv.clear(COL.clear);
         const o = opts || {};
-        const glassBackdrop = showBackdropOpt === 'ios_glass';
-        const showBackdrop = showBackdropOpt !== false && !glassBackdrop;
+        const showBackdrop = showBackdropOpt !== false;
         const isIce = Boolean(o.isIce);
         const drawMediaTxt = drawTextBoldShadow;
         const coverSide = COVER_SIDE; // 176
@@ -3968,10 +3801,6 @@ class OverlayRenderer {
         const hasMedia = Boolean(media && media.active && media.title);
         const showAlbum = Boolean(o.showAlbum && hasMedia && media.album);
         const cover = hasMedia ? media.cover : null;
-        if (glassBackdrop) {
-            paintNaturalGlassPlate(cv, 32, { style: 'ios_glass', kind: 'media', box: { x: 24, y: 90, w: 392, h: 354 } });
-            clipWingBackdrop(cv.d, cv.w, cv.h, ox, oy);
-        }
 
         if (cover && cover.d && cover.w === coverSide && cover.h === coverSide) {
             if (showBackdrop) {
@@ -4126,7 +3955,7 @@ class OverlayRenderer {
         const offKey = useGpuMarquee ? 'gpu' : (titleInfo ? (titleInfo.scrolling ? Math.round(titleInfo.offsetPx / 2) : 0) : 0);
         const titleTexKey = titleInfo ? (getLanguage() + '|' + titleInfo.size + '|' + titleInfo.text) : '';
         const mediaStaticKey = 'M|' + getLanguage() + '|' + rwRect.x + ',' + rwRect.y + '|' +
-            (showMediaBackdrop === 'ios_glass' ? 'ios_glass' : (showMediaBackdrop ? 1 : 0)) + '|' + (isIce ? 1 : 0) + '|' +
+            (showMediaBackdrop ? 1 : 0) + '|' + (isIce ? 1 : 0) + '|' +
             (hasAlbumLine ? media.album : '') + '|' +
             (media
                 ? [media.active ? 1 : 0, media.playing ? 1 : 0, media.title, media.artist,
@@ -5486,8 +5315,8 @@ class OverlayRenderer {
             paintNaturalGlassPlate(cv, 18, { style: plateStyle });
         }
         const plateOn = plateStyle !== 'none' && plateStyle !== 'outline_only';
-        const day = plateStyle === 'ios_glass_day';
-        const fg = day ? '#15202b' : '#ffffff';
+        const drawSpd = plateOn ? drawTextClean : drawTextBoldShadow;
+        const fg = '#ffffff';
         const valStr = String(spd && spd.value !== undefined ? spd.value : '--');
         const unitStr = (showUnit !== false && spd && spd.unit) ? String(spd.unit) : '';
         const sz = clamp(Number(fontSizeOpt) || 84, 48, 112);
@@ -5504,20 +5333,19 @@ class OverlayRenderer {
         const step = stepAt(ds);
         const start = unitStr ? right - valStr.length*step : right - valStr.length*step/2;
         if (!skipDigits) for (let i=0; i<valStr.length; i++) {
-            cv.text(valStr[i], Math.round(start+(i+.5)*step), digitY, ds, fg, { font, align:'center', literal:true });
+            drawSpd(cv, valStr[i], Math.round(start+(i+.5)*step), digitY, ds, fg, { font, align:'center', literal:true });
         }
-        if (unitStr) cv.text(unitStr, right+gap, digitY, unitSz, fg, {font:unitFont, align:'left',literal:true});
+        if (unitStr) drawSpd(cv, unitStr, right+gap, digitY, unitSz, fg, { font:unitFont, align:'left', literal:true });
     }
 
     _paintClusterTurnCard(cv, guide, units, plateOpt, scaleOpt, alignOpt, textOffsetXOpt) {
         cv.clear(COL.clear);
         if (!guide) return false;
 
-        const plateStyle = resolvePlateStyle(plateOpt, 'ios_glass');
+        const plateStyle = resolvePlateStyle(plateOpt, 'glass_light');
         const plateOn = plateStyle !== 'none' && plateStyle !== 'outline_only';
-        const day = plateStyle === 'ios_glass_day';
-        const ink = day ? '#15202b' : '#ffffff';
-        const drawTxt = day ? ((c,t,x,y,z,col,o) => c.text(t,x,y,z,col,Object.assign({literal:true},o))) : (plateOn ? drawTextClean : drawTextOutline);
+        const ink = '#ffffff';
+        const drawTxt = plateOn ? drawTextClean : drawTextOutline;
         const sc = clamp(Number(scaleOpt) || 1.0, 0.75, 1.45);
         const txtOff = clamp(Math.round(Number(textOffsetXOpt) || 0), -80, 80);
 
@@ -5551,7 +5379,7 @@ class OverlayRenderer {
         const arrowCy = Math.round(cv.h * .32);
         // The new flat silhouette has a symmetric optical box; keep its head clear of the upper edge.
         const arrowLift = Math.round(1 * sc);
-        drawArrow(cv, guide, start + arrowW / 2, arrowCy - arrowLift, arrowScale * .84, day ? [21,32,43,255] : [255,255,255,255], day ? [112,125,137,225] : [138,145,155,225], { panelBold: true });
+        drawArrow(cv, guide, start + arrowW / 2, arrowCy - arrowLift, arrowScale * .84, [255,255,255,255], [138,145,155,225], { panelBold: true });
         const distY = Math.round(arrowCy + dFit.size * .34);
         const distX = start + arrowW + arrowGap;
         const dw = drawTxt(cv, dFit.text, distX, distY, dFit.size, ink, { font: 'map_semibold', align: 'left' });
@@ -5567,15 +5395,14 @@ class OverlayRenderer {
         cv.clear(COL.clear);
         if (!eta || (!eta.text && typeof eta.remainMeters !== 'number')) return false;
 
-        const plateStyle = resolvePlateStyle(plateOpt, 'ios_glass');
+        const plateStyle = resolvePlateStyle(plateOpt, 'glass_light');
         const plateOn = plateStyle !== 'none' && plateStyle !== 'outline_only';
         if (plateStyle !== 'none') {
             const rad = Math.floor((cv.h - 6) / 2);
             paintNaturalGlassPlate(cv, rad, { style: plateStyle, kind: 'pill' });
         }
-        const day = plateStyle === 'ios_glass_day';
-        const ink = day ? '#15202b' : '#ffffff';
-        const drawTxt = day ? ((c,t,x,y,z,col,o) => c.text(t,x,y,z,col,Object.assign({literal:true},o))) : (plateOn ? drawTextClean : drawTextOutline);
+        const ink = '#ffffff';
+        const drawTxt = plateOn ? drawTextClean : drawTextOutline;
         const sc = clamp(Number(scaleOpt) || 1.0, 0.75, 1.45);
 
         const lang = getLanguage();
@@ -5630,6 +5457,7 @@ class OverlayRenderer {
         this.hostModeActive = 'native';
         this.crHostLayers = false;
         this.crHostMask = false;
+        this.crHostMaskBezel = false;
         this.crRenderState = false;
         this.crTexts = false;
         this._speedGpu = null;
@@ -5750,10 +5578,9 @@ class OverlayRenderer {
                 const lum = (77 * rRaw + 150 * gRaw + 29 * bRaw) / 256;
                 const isBright = lum >= hiCut;
                 const doff = (dy * dw + dx) * 4;
-                const dayLane = mode === 'cluster' && opts && opts.plateStyle === 'ios_glass_day';
-                const outR = dayLane ? (isBright ? 21 : 110) : (isBright ? 245 : 138);
-                const outG = dayLane ? (isBright ? 32 : 123) : (isBright ? 248 : 150);
-                const outB = dayLane ? (isBright ? 43 : 135) : (isBright ? 255 : 168);
+                const outR = isBright ? 245 : 138;
+                const outG = isBright ? 248 : 150;
+                const outB = isBright ? 255 : 168;
                 const outA = isBright ? a : Math.round(a * 0.84);
                 if (mode === 'cluster' && cv.d[doff + 3] > 0) {
                     const fa = outA / 255;
@@ -6038,7 +5865,6 @@ module.exports = {
     RIGHT_WIDGET_BASE,
     SPEED_BASE,
     TURN_CARD_BASE,
-    M_BADGE_BASE,
     ETA_PILL_BASE,
     CLUSTER_CID_LANE_BASE,
     HUD_BASE,

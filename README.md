@@ -4,28 +4,15 @@
 
 [English](README_EN.md)
 
-## r4 功能预览
+## r5 功能摘要
 
-导航仅保留长主卡；有有效车道数据时，同宽副卡在主卡下方出现，车道提示结束后收起。r4 的 iOS27 Glass 使用固定的半透明烟灰色材质，降低边缘高光和玻璃效果，白天、夜间地图均保持白色文字和深色背景；右侧媒体、行程、胎压等模块保持无玻璃背景。
+- 移除 M Logo 功能（`clusterMBadge`）及所有卡片背景的 `iOS27 Glass`（`ios_glass`），恢复 Hyperionism `v0.10.6` 原版 5 种卡片背景样式与默认值（导航主副卡/ETA 默认 `glass_light`，车速/副速默认 `none`）。旧配置中的 `ios_glass` 自动回退至原版默认；无底板车速在亮色白天地图上恢复文字阴影以保证可读性。
+- 保留 r4 已确认的居中长导航主卡、`2 px` 间距同宽车道副卡、原生车道重绘优先、统一转向/车道箭头、空格分隔 ETA 与统一字体。
+- 基于 2022 BMW X6 G06 实车 `CAL1` 照片标定（12 点 RMS `1.79 px`），新增无羽化贴齐原厂白色外框内沿的 `mask_mode=4` 轮廓（1.5 px 欧氏抗锯齿，移除菜单羽化设置），宿主矩形同步扩大为精确 `13:12` 等比缩放 `(76, 26, 1768, 624)`，底边 `wy <= 643.0` 确保 `GEAR_WIN` 零侵入。
+- 新增 `host_mask_bezel=1` 能力协商与 fail-closed 着色器失败拒绝托管机制（异常时强制透明并自动回退至 `native`）。
+- 仅对修改的 `cluster-render` 独立升版至 `2.9.13` 并单编；复用未修改的上游 `waze-on-cluster`（`2.9.15`）、`robertn_waze_cluster`（`0.7.1`）与 `FullView Companion`（`1.2.26`）。
 
-| 白天地图 | 夜间地图 |
-| --- | --- |
-| ![白天导航主卡与车道副卡](docs/images/eric/nav-day.png) | ![夜间导航主卡与车道副卡](docs/images/eric/nav-night.png) |
-
-![全屏地图中的导航、车道、ETA 与数字车速卡片](docs/images/eric/fullview-day.png)
-
-![可选 M 标识：未导航、白天导航及夜间导航](docs/images/eric/m-badge-preview.png)
-
-*以上为使用项目渲染代码与模拟地图、车辆及导航数据生成的软件预览，并非实车照片。*
-
-### r4 功能摘要
-
-- 统一深色玻璃背景，取消自动日夜换色，保留其他背景选项。
-- 缩小主副卡间距，统一导航及车道箭头的几何风格、增强可读性。
-- 统一底部车辆信息、车速下方信息及多媒体多行信息的字体与配色。
-- 全屏地图支持将有效的原生车道数据重绘为同样的副卡，优先使用原生数据；高德视觉识别仍可作为回退路径。新增独立开关。百度、Apple Maps、Google Maps 等的实际表现取决于车机接收到的数据，仍待逐一实车验证。
-- 新增 M 标识（默认关闭），按实车参考照片本地矢量重绘金属渐变、字形及轻微倒角，固定于仪表顶部中央；导航卡出现时保留在背景下方，适合无实体感应器的车型。位置基于参考图估算，待实车校准。
-- 保留非全屏地图及 HUD 原车道处理方式，不改实景路口图识别。
+*待实车驻车验证项：MGU GPU OpenGL ES 2.0 着色器编译与帧率、KOMBI4 各主题下右上红线格/左下 `0 km/h`/右下 `OFF` 与告警灯真实硬件 Z-order、来电/媒体让位、Sport 暂停与断连恢复。*
 
 ## 安装与更新
 
@@ -45,6 +32,18 @@
 ## Eric 版本修改记录
 
 <!-- eric-release-log:start -->
+### eric-v0.10.6-r5 · 2026-12-30
+
+基于 Hyperionism v0.10.6；MGU Store 安装版本 0.10.605；`cluster-render` 2.9.13（单编）；`waze-on-cluster` 2.9.15、`robertn_waze_cluster` 0.7.1 与 FullView Companion 1.2.26（不变，复用上游）。
+
+- 移除 M Logo 功能（`clusterMBadge`）及所有卡片背景的 `iOS27 Glass`（`ios_glass`），恢复 Hyperionism 原版 5 种背景选项与默认值；旧配置中的 `ios_glass` 自动回退。无底板车速在亮色地图上恢复文字阴影以保证可读性。
+- 保留 r4 已确认的导航主副卡、2 px 间距、原生车道重绘、统一箭头、空格分隔 ETA 与统一字体。
+- 基于 2022 BMW X6 G06 实车 `CAL1` 照片标定（12 点 RMS `1.79 px`），新增无羽化直贴白框内沿的 `mask_mode=4` 轮廓（1.5 px 欧氏抗锯齿、移除羽化设置、`13:12` 等比 Host `(76, 26, 1768, 624)`、`wy <= 643.0` 保证 `GEAR_WIN` 零侵入）。
+- 新增 `host_mask_bezel=1` 能力协商与 fail-closed 着色器失败拒绝托管机制。
+- 发布前需通过完整 CI 与回归测试；实车硬件图层 Z-order、红线格/左下 `0 km/h`/右下 `OFF` 显示效果及异常让位/恢复待驻车实测。
+
+[发行包与说明](https://github.com/ericxie777/idrive7-cockpit-plus/releases/tag/eric-v0.10.6-r5)
+
 ### eric-v0.10.6-r4 · 2026-12-29
 
 基于 Hyperionism v0.10.6；MGU Store 安装版本 0.10.604；FullView Companion 1.2.26（不变）。

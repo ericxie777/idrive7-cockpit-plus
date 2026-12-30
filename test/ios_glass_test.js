@@ -42,7 +42,7 @@ const r=new OverlayRenderer({allowPanel:true});
 
 const row=[{hi:false,follows:[],others:['LEFT']},{hi:false,follows:[],others:['LEFT']},{hi:true,follows:['STRAIGHT_ON'],others:[]},{hi:true,follows:['STRAIGHT_ON'],others:[]},{hi:true,follows:['STRAIGHT_ON'],others:['RIGHT']},{hi:false,follows:[],others:['RIGHT']},{hi:false,follows:[],others:['RIGHT']}];
 const m={units:units.METRIC_PRESET,profile:{vehicleType:'ice',mode:'gas_warm',engineOn:true},telemetry:{speedKmh:68,stage:'D',driveMode:'comfort',hudNav:{routeActive:true,guide:'CAR_PLAY',hasLanes:false,turnDistMeters:300,show:{kind:'turn',dir:'RIGHT',dist:'300',unit:'m',road:'进入 龙井路'},eta:{text:'19:21',remainSec:1200,remainMeters:7800}}},cidVision:{daemonAlive:true,app:'amap',lane:{active:true,hash:'preview',w:120,h:32,rgba:Buffer.alloc(120*32*4),lanes:row}}};
-const cfg={enabled:true,cidLaneMode:'both',amapLaneOutput:'redraw',turnCardTriggerM:'always',turnCardPlate:'ios_glass',etaPillPlate:'ios_glass',speedPlate:'ios_glass',belowSpeedPlate:'ios_glass',turnCardNudgeY:100,clusterSpeedOverlay:'on',clusterEtaPill:true};
+const cfg={enabled:true,cidLaneMode:'both',amapLaneOutput:'redraw',turnCardTriggerM:'always',turnCardPlate:'glass_light',etaPillPlate:'glass_light',speedPlate:'none',belowSpeedPlate:'none',turnCardNudgeY:100,clusterSpeedOverlay:'on',clusterEtaPill:true};
 
 const {Canvas}=require(path.join(KIT_RT,'canvas'));
 const {drawHudLaneLayer}=require(path.join(APP_DIR,'hud_nav_renderer'));
@@ -55,7 +55,7 @@ for(let y=0;y<arrows.h;y++) for(let x=0;x<arrows.w;x++) {
 assert(maxY-minY+1>=20 && maxY-minY+1<=34,'compact lane arrow height: '+(maxY-minY+1));
 assert(Math.abs((minY+maxY)/2-22)<=2,'compact lane arrows centered');
 console.log('PASS compact lane arrow pixels '+(maxY-minY+1)+'px');
-for(const plate of ['ios_glass_day','ios_glass_night']){
+for(const plate of ['glass_light','glass_frost','glass','outline_only','none']){
  const etaCanvas=new Canvas(400,46), drawn=[];
  const origText=etaCanvas.text.bind(etaCanvas);
  etaCanvas.text=function(str,...args){drawn.push(str);return origText(str,...args);};
@@ -63,13 +63,13 @@ for(const plate of ['ios_glass_day','ios_glass_night']){
  assert(drawn.includes('19:21 到达   20分钟   7.8 公里'),JSON.stringify(drawn));
  assert(!drawn.some(t=>/[·|｜]/.test(t)),'ETA has no separators');
 }
-console.log('PASS ETA retains whitespace-only separation in both themes');
+console.log('PASS ETA retains whitespace-only separation across all Hyperionism plate styles');
 // Preserve the last published right-aligned speed layout, including its unit anchor.
 let fixedUnitX;
 for(const val of ['0','27','128','260']){
  const c=new Canvas(264,108), calls=[];
  const draw=c.text.bind(c); c.text=function(str,x,y,size,col,opts){calls.push({str,x});return draw(str,x,y,size,col,opts);};
- r._paintClusterSpeed(c,{value:val,unit:'km/h'},true,84,'ios_glass','map',false);
+ r._paintClusterSpeed(c,{value:val,unit:'km/h'},true,84,'none','map',false);
  const u=calls.find(x=>x.str==='km/h'); assert(u);
  if(fixedUnitX===undefined)fixedUnitX=u.x;
  assert.strictEqual(u.x,fixedUnitX,'unit anchor must stay fixed');
@@ -129,9 +129,10 @@ for(const [idx,theme] of ['day','night'].entries()){
  assert.strictEqual(speed.cv.w,264);assert.strictEqual(speed.cv.h,108);
  assert(at(t.cv,0,0)[3]===0);
  const pix=at(t.cv,30,50);
- if(fixedPlate)assert.deepStrictEqual(Buffer.from(t.cv.d),fixedPlate,'day/night must produce identical glass and text');else fixedPlate=Buffer.from(t.cv.d);
- assert(at(t.cv,200,109)[3]>0 && at(lane.cv,200,0)[3]>0,'actual plate edge spacing is 2px');
- assert(pix[0]<100 && pix[3]>=140 && pix[3]<=165,'fixed smoke plate');
+ if(fixedPlate)assert.deepStrictEqual(Buffer.from(t.cv.d),fixedPlate,'day/night must produce identical Hyperionism plate and text');else fixedPlate=Buffer.from(t.cv.d);
+ assert(at(t.cv,200,106)[3]>0 && at(lane.cv,200,3)[3]>0,'Hyperionism plate bodies render cleanly');
+ assert(pix[0]<60 && pix[3]>=68 && pix[3]<=100,'Hyperionism glass_light translucent plate');
+ assert.strictEqual(at(speed.cv,10,10)[3],0,'Hyperionism default frameless speed plate');
  const med=new Canvas(536,520);
  r._paintRightMedia(med,m.telemetry.media,null,1244,88,false,{isIce:true});
  assert.strictEqual(at(med,25,250)[3],0,'no additional media background');
@@ -142,18 +143,21 @@ for(const [idx,theme] of ['day','night'].entries()){
   nav.blit(scene,20-t.rect.x,12-t.rect.y);
   fs.writeFileSync(path.join(out,theme==='day'?'EricCockpit-Nav-Day.png':'EricCockpit-Nav-Night.png'),nav.png(2));
  }
- console.log('PASS '+theme+' actual render, 400px attached lane, 264px speed, no media plate');
+ console.log('PASS '+theme+' actual render, 400px attached lane, 264px frameless speed, Hyperionism plates');
 }
-m.cidVision.mapTheme='unknown';r.render(m,cfg,3100);assert(at(r.layers.guidance_turn_card.cv,30,50)[0]<150,'unknown retains night');
+// Legacy persisted ios_glass must safely fall back to Hyperionism defaults
+r.render(m,Object.assign({},cfg,{turnCardPlate:'ios_glass',etaPillPlate:'ios_glass',speedPlate:'ios_glass'}),3100);
+assert.deepStrictEqual(Buffer.from(r.layers.guidance_turn_card.cv.d),fixedPlate,'legacy ios_glass falls back to glass_light');
+assert.strictEqual(at(r.layers.speed.cv,10,10)[3],0,'legacy speed ios_glass falls back to none');
 m.cidVision.lane.active=false;r.render(m,cfg,3500);assert(!r.layers.cluster_cid_lane.visible);
 r.render(m,Object.assign({},cfg,{turnCardPlate:'none'}),4000);assert(r.layers.guidance_turn_card.cv.d[(10*400+10)*4+3]===0);
 const settings=require(path.join(APP_DIR,'app.json')).settings;
-for(const key of ['turnCardPlate','etaPillPlate','speedPlate']){
- const setting=settings.find(x=>x.key===key);assert.strictEqual(setting.default,'ios_glass');
- assert(setting.options.some(x=>x[0]==='ios_glass' && x[1]==='iOS27 Glass'));
+assert(!settings.some(x=>x.key==='clusterMBadge'),'clusterMBadge must be removed');
+for(const [key,def] of [['turnCardPlate','glass_light'],['etaPillPlate','glass_light'],['speedPlate','none'],['belowSpeedPlate','none']]){
+ const setting=settings.find(x=>x.key===key);assert.strictEqual(setting.default,def);
+ assert(!setting.options.some(x=>x[0]==='ios_glass'),'iOS27 Glass option must be removed from '+key);
 }
 assert.strictEqual(settings.find(x=>x.key==='mediaPlate').default,'none');
-assert.strictEqual(settings.find(x=>x.key==='belowSpeedPlate').default,'none');
 m.telemetry.speedKmh=0;
 m.layoutTarget='turn_card';
 const previewCfg=Object.assign({},cfg,{clusterTurnCard:false,clusterEtaPill:false,cidLaneMode:'off'});
@@ -204,7 +208,7 @@ if(out){
  for(const type of ['OVERPASS_CENTER','UNDERPASS_CENTER'])for(const d of ['LEFT','CENTER','RIGHT'])forkVariants.push({kind:'branch',dir:d==='CENTER'?'STRAIGHT_ON':d,geom:'THREE_WAY_FORK_'+type+'_TAKE_'+d,road:'三路立交分岔'});
  const card = v => {
   const c=new Canvas(400,110);
-  assert(r._paintClusterTurnCard(c,Object.assign({dist:'300',unit:'m'},v),units.METRIC_PRESET,'ios_glass',1,'center',0));
+  assert(r._paintClusterTurnCard(c,Object.assign({dist:'300',unit:'m'},v),units.METRIC_PRESET,'glass_light',1,'center',0));
   return c;
  };
  // Use the complete production lane layer, including its own glass and z-order.
@@ -425,7 +429,7 @@ assert(canDrawNativeRow(protocolRow));assert.strictEqual(protocolRow.lanes[3].hi
 assert.strictEqual(settings.find(x=>x.key==='clusterNativeLaneRedraw').default,true);
 const nr=new OverlayRenderer({allowPanel:true});
 const nmodel={units:units.METRIC_PRESET,profile:{vehicleType:'ice',mode:'gas_warm',isEv:false,engineOn:true},telemetry:{speedKmh:55,stage:'D',driveMode:'comfort',hudNav:{routeActive:true,guide:'CAR_PLAY',hasLanes:true,routeEverHadNativeLanes:true,lanes:protocolRow,turnDistMeters:5400,show:{kind:'turn',dir:'STRAIGHT_ON',dist:'5.4',unit:'km',road:'进入 南国东路',lanes:protocolRow}}},cidVision:{daemonAlive:false,app:'unknown'}};
-const nc={enabled:true,clusterTurnCard:true,turnCardTriggerM:350,turnCardPlate:'ios_glass',cidLaneMode:'both',amapLaneOutput:'cutout'};
+const nc={enabled:true,clusterTurnCard:true,turnCardTriggerM:350,turnCardPlate:'glass_light',cidLaneMode:'both',amapLaneOutput:'cutout'};
 let nt=1000;const hn=nmodel.telemetry.hudNav;
 const visible=()=>Boolean(nr.layers.cluster_cid_lane&&nr.layers.cluster_cid_lane.visible);
 const step=(cfg)=>nr.render(nmodel,Object.assign({},nc,cfg||{}),nt+=1000);
@@ -467,72 +471,5 @@ hn.hasLanes=true;hn.lanes=protocolRow;hn.show.lanes=protocolRow;checkNative();
 hn.routeActive=false;step();assert(!visible(),'route end clears lane');
 nr.close();console.log('PASS native protocol lane card, CarPlay/AA, primary row, no CID, native/center modes, opt-out, self-injection guard, unsupported row and clear');
 r.close();
-console.log('PASS: unknown theme remains dark, lane disappearance, original frameless option, theme defaults and labels');
-
-// Optional fixed top-center badge. No asset files or vehicle coding.
-const {M_BADGE_BASE}=require(path.join(APP_DIR,'overlay_renderer'));
-assert.strictEqual(settings.find(x=>x.key==='clusterMBadge').default,false);
-const badgeR=new OverlayRenderer({allowPanel:true});
-const badgeModel={units:units.METRIC_PRESET,profile:{vehicleType:'ice',mode:'gas_warm',isEv:false,engineOn:true},telemetry:{speedKmh:55,stage:'D',driveMode:'comfort',hudNav:{routeActive:false,guide:'CAR_PLAY',hasLanes:true,routeEverHadNativeLanes:true,lanes:protocolRow,turnDistMeters:5400,show:{kind:'turn',dir:'STRAIGHT_ON',dist:'5.4',unit:'km',road:'进入 南国东路',lanes:protocolRow},eta:{text:'19:21',remainSec:1200,remainMeters:7800}}},cidVision:{daemonAlive:false,app:'unknown'}};
-const badgeCfg={enabled:true,clusterMBadge:true,clusterTurnCard:true,turnCardTriggerM:'always',turnCardPlate:'ios_glass',cidLaneMode:'both',amapLaneOutput:'cutout'};
-const order={};const origEnsure=badgeR._ensureOrLocal.bind(badgeR);
-badgeR._ensureOrLocal=(n,o)=>{order[n]=o.z;return origEnsure(n,o);};
-let bt=1000;
-const badgeStep=(o)=>badgeR.render(badgeModel,Object.assign({},badgeCfg,o||{}),bt+=1000);
-const isBadge=()=>Boolean(badgeR.layers.cluster_m_badge&&badgeR.layers.cluster_m_badge.visible);
-const maxAlpha=(c)=>{let a=0;for(let i=3;i<c.d.length;i+=4)a=Math.max(a,c.d[i]);return a;};
-badgeStep({clusterMBadge:false});assert(!isBadge());
-badgeStep({clusterMBadge:undefined});assert(!isBadge());
-badgeStep();assert(isBadge());
-const badge=badgeR.layers.cluster_m_badge;
-assert.deepStrictEqual(badge.rect,M_BADGE_BASE);assert.strictEqual(badge.rect.x+badge.rect.w/2,960);
-assert.strictEqual(maxAlpha(badge.cv),255);assert.strictEqual(at(badge.cv,0,0)[3],0);assert.strictEqual(at(badge.cv,badge.cv.w-1,badge.cv.h-1)[3],0);
-assert.deepStrictEqual(require(path.join(ROOT,'shared','visible')).check([Object.assign({id:'mBadge'},badge.rect)],'panel'),[]);
-assert(!badgeR.layers.guidance_turn_card||!badgeR.layers.guidance_turn_card.visible);
-function badgePreview(day,route){
- const scene=backdrop(day,route);
- const list=Object.keys(badgeR.layers).filter(n=>badgeR.layers[n].target==='panel'&&badgeR.layers[n].visible).sort((a,b)=>(order[a]||0)-(order[b]||0));
- for(const n of list){const l=badgeR.layers[n];scene.blit(l.cv,l.rect.x,l.rect.y);}
- const crop=new Canvas(520,190);crop.blit(scene,-700,0);return {scene,crop};
-}
-const idle=badgePreview(true,false);
-// Assert the three colors, silver highlights and lower shading are actually drawn.
-const rgb = (x,y)=>at(badge.cv,x,y);
-const peak = rgb(18,11), low = rgb(12,27);
-assert(peak[2]>peak[0] && peak[2]>low[2], 'blue metallic highlight');
-const red=rgb(41,14);assert(red[0]>red[1]+40 && red[0]>red[2]+40, 'red stripe');
-const silver=rgb(82,13), bottom=rgb(82,27);
-assert(silver[0]>bottom[0] && silver[0]>225 && silver[3]===255, 'silver specular band');
-const fullBadge=Buffer.from(badge.cv.d);
-badgeModel.telemetry.hudNav.routeActive=true;badgeStep();assert(isBadge());
-assert(badgeR.layers.guidance_turn_card.visible&&badgeR.layers.cluster_cid_lane.visible);
-assert(order.cluster_m_badge<order.guidance_turn_card&&order.guidance_turn_card<order.cluster_cid_lane);
-assert.deepStrictEqual(badge.rect,M_BADGE_BASE);assert.strictEqual(maxAlpha(badge.cv),175);
-const dayBadge=badgePreview(true,true),nightBadge=badgePreview(false,true);
-badgeStep({turnCardPlate:'none'});assert(isBadge());assert.strictEqual(maxAlpha(badge.cv),65);
-badgeStep({turnCardNudgeX:500});assert(isBadge());assert.deepStrictEqual(badge.rect,M_BADGE_BASE);assert(fullBadge.equals(Buffer.from(badge.cv.d)));
-badgeStep({clusterTurnCard:false});assert(isBadge());assert.strictEqual(maxAlpha(badge.cv),255);
-badgeStep({mapHostMode:'native'});assert(!isBadge());badgeStep({mapHostMode:'center_panel'});assert(!isBadge());
-badgeStep({clusterProfile:'safe_minimal'});assert(!isBadge());
-badgeModel.telemetry.hudNav.popupSlot=true;badgeStep();assert(!isBadge());delete badgeModel.telemetry.hudNav.popupSlot;
-badgeModel.profile.alert={id:'tpms',severity:'amber',label:'FL 28psi'};badgeStep();assert(!isBadge());delete badgeModel.profile.alert;
-badgeModel.telemetry.carLocked=true;badgeStep();assert(!isBadge());delete badgeModel.telemetry.carLocked;
-badgeModel.telemetry.huPowerOff=true;badgeStep();assert(!isBadge());delete badgeModel.telemetry.huPowerOff;
-badgeModel.telemetry.mdriveActive=true;badgeStep();assert(!isBadge());delete badgeModel.telemetry.mdriveActive;
-badgeModel.telemetry.hudNav.routeActive=false;badgeStep();assert(isBadge());assert(fullBadge.equals(Buffer.from(badge.cv.d)));
-badgeStep({clusterMBadge:false});assert(!isBadge());badgeR.close();
-if(out){
- const sheet=new Canvas(560,660);sheet.clear('#0a0e14');
- for(const [i,label,p] of [[0,'未导航',idle],[1,'白天导航',dayBadge],[2,'夜间导航',nightBadge]]){
-  const y=i*220;sheet.text(label,20,y+23,18,'#d4dbe4',{font:'map_medium',align:'left',literal:true});sheet.blit(p.crop,20,y+29);
- }
- fs.writeFileSync(path.join(out,'EricCockpit-M-Badge-Preview.png'),sheet.png(2));
- fs.writeFileSync(path.join(out,'EricCockpit-M-Badge-FullView.png'),dayBadge.scene.png(2));
- const detail=new Canvas(440,222);detail.clear('#10151d');
- detail.text('放大轮廓与金属渐变',22,26,18,'#d4dbe4',{font:'map_medium',align:'left',literal:true});
- const zoom=new Canvas(352,128);badgeR._paintMBadge(zoom,255);detail.blit(zoom,44,36);
- detail.text('实际渲染尺寸',22,190,16,'#d4dbe4',{font:'map_medium',align:'left',literal:true});
- const actual=new Canvas(M_BADGE_BASE.w,M_BADGE_BASE.h);badgeR._paintMBadge(actual,255);detail.blit(actual,300,169);
- fs.writeFileSync(path.join(out,'EricCockpit-M-Badge-Metallic-Detail.png'),detail.png(2));
-}
-console.log('PASS optional M badge: default off, fixed anchor, genuine layer order, transparent vector, no route/route, low-glass ink, native/alert/power/M mode guards');
+assert.strictEqual(require(path.join(APP_DIR,'overlay_renderer')).M_BADGE_BASE,undefined,'M_BADGE_BASE export removed');
+console.log('PASS: Hyperionism plate defaults, legacy ios_glass fallback, lane disappearance, M badge removed');

@@ -146,8 +146,8 @@ const pages = {
         'widgetMedia mediaBackdrop mediaPlate mediaShowAlbum widgetTrip tripArcTheme widgetTpms ' +
         'gearDisplay brakeIndicator cabinTempDisplay hvSocGauge iceChargeBar cornerLeftDisplay cornerRightDisplay ' +
         'belowSpeedLine1 belowSpeedLine2 belowSpeedPlate',
-    nav: 'mapHostMode nativeMapZoom mapBezelFeather mapBezelFeatherCustomPx clusterPauseInSport ' +
-        'clusterMBadge clusterTurnCard turnCardTriggerM turnCardScale turnCardPlate ' +
+    nav: 'mapHostMode nativeMapZoom clusterPauseInSport ' +
+        'clusterTurnCard turnCardTriggerM turnCardScale turnCardPlate ' +
         'clusterEtaPill etaPillScale etaPillPlate cidJunctionCluster amapLaneOutput callsHudOnly',
     hud: 'scene hudNavMode hudLayoutProfile hudCalib hudShowRoad hudShowTurn hudJunctionMode hudJunctionTriggerM ' +
         'hudShowLanes hudHeadway hudShowVitals hudLine1 hudLine2 hudLine3 hudPauseInSport',
@@ -1374,13 +1374,6 @@ function draw(cv, s, data, page, view, rows, index, count, scene, stopped, cfg, 
                 cv.polyline(p, 8, '#16304c');
                 cv.polyline(p, 2.5, d < 0 ? aqua : '#ff6448');
             }
-        }
-
-        // Feather transition highlight when focused on mapBezelFeather
-        if (focusedKey === 'mapBezelFeather' || focusedKey === 'mapBezelFeatherCustomPx') {
-            const fw = s.mapBezelFeather === 'custom' ? (s.mapBezelFeatherCustomPx || 60) : 60;
-            cv.roundRect(bx + 94, by + 102, 54, 24, 10, '#0a1f36e0');
-            text(fw + ' px', bx + 121, by + 120, 15, aqua, 'center');
         }
 
         const scale = k => ({ compact: 0.85, large: 1.12, xlarge: 1.22 }[s[k]] || 1);

@@ -8,7 +8,7 @@ import subprocess
 import sys
 
 REPO = "Hyperionism/idrive7-cockpit-plus"
-def verify_catalog(cat, pins, base):
+def verify_catalog(cat, pins, base, exclude=()):
     if cat.get("schema") != 2:
         raise ValueError("Expected Schema 2 upstream catalog")
     expected = {
@@ -16,6 +16,8 @@ def verify_catalog(cat, pins, base):
         "waze-on-cluster": pins["wazeOnClusterVersion"],
         "robertn_waze_cluster": pins["robertnWazeAppVersion"],
     }
+    for cid in exclude:
+        expected.pop(cid, None)
     result = []
     for cid, ver in expected.items():
         rows = [x for x in cat["components"] if x.get("id") == cid]
@@ -41,7 +43,18 @@ def verify_file(file, sha, size=None):
         raise ValueError(f"SHA-256 or size mismatch: {file.name}")
 
 def main():
-    base, dest = sys.argv[1:]
+    args = sys.argv[1:]
+    exclude = []
+    pos = []
+    i = 0
+    while i < len(args):
+        if args[i] == "--exclude" and i + 1 < len(args):
+            exclude.append(args[i + 1])
+            i += 2
+        else:
+            pos.append(args[i])
+            i += 1
+    base, dest = pos
     if not re.fullmatch(r"\d+\.\d+\.\d+", base):
         raise ValueError("Invalid upstream release version")
     dest = pathlib.Path(dest)
@@ -51,7 +64,7 @@ def main():
         subprocess.run(["gh", "release", "download", "v"+base, "--repo", REPO, "--pattern", name, "--dir", str(dest)], check=True)
     get("catalog.json")
     path = dest / "catalog.json"
-    rows = verify_catalog(json.loads(path.read_text()), pins, base)
+    rows = verify_catalog(json.loads(path.read_text()), pins, base, exclude=exclude)
     downloaded = set()
     for row in rows:
         art = row["artifact"]

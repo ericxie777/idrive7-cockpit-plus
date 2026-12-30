@@ -117,12 +117,35 @@ jobs:
 
           ls -lh /tmp/up/idrive-apps/release/out
 
-      - name: Reuse verified official FullView native packages
+      - name: Patch, test & build modified cluster-render only (Eric fork)
+        if: github.repository == 'ericxie777/idrive7-cockpit-plus'
+        run: |
+          rm -rf /tmp/up && mkdir -p /tmp/up
+          git clone -q https://github.com/robertnisipeanu/idrive-apps.git /tmp/up/idrive-apps
+          git -C /tmp/up/idrive-apps checkout -q -B main "${{ steps.meta.outputs.idrive_sha }}"
+          git -C /tmp/up/idrive-apps tag --no-merged HEAD | xargs -r git -C /tmp/up/idrive-apps tag -d
+
+          node native/fullview-patch.js --idrive-apps /tmp/up/idrive-apps
+          git -C /tmp/up/idrive-apps -c user.name="ci" -c user.email="ci@local" commit -q -am "Apply Eric G06 hard-edge bezel mask patch"
+
+          make -C /tmp/up/idrive-apps/native/cluster-render test
+
+          for attempt in 1 2 3; do
+            if (cd /tmp/up/idrive-apps && node release/release.js build cluster-render); then
+              break
+            fi
+            [ "$attempt" -eq 3 ] && exit 1
+            echo "::warning::cluster-render Docker build attempt ${attempt} failed; retrying in 5s..."
+            sleep 5
+          done
+          ls -lh /tmp/up/idrive-apps/release/out
+
+      - name: Reuse verified official unmodified FullView packages (waze-on-cluster, robertn_waze_cluster)
         if: github.repository == 'ericxie777/idrive7-cockpit-plus'
         env:
           GH_TOKEN: ${{ github.token }}
           BASE_VER: ${{ steps.meta.outputs.base_version }}
-        run: python3 release/reuse_upstream.py "$BASE_VER" /tmp/upstream-reuse
+        run: python3 release/reuse_upstream.py --exclude cluster-render "$BASE_VER" /tmp/upstream-reuse
 
       - name: Build & test native C++ CID vision daemon (Ubuntu 18.04 MGU ABI)
         run: |
@@ -143,7 +166,7 @@ jobs:
           rm -rf dist/
           EXTRA_CATS="/tmp/up/idrive-apps/release/out/catalog.json"
           if [[ "$GITHUB_REPOSITORY" == "ericxie777/idrive7-cockpit-plus" ]]; then
-            EXTRA_CATS="/tmp/upstream-reuse/catalog.json"
+            EXTRA_CATS="/tmp/up/idrive-apps/release/out/catalog.json,/tmp/upstream-reuse/catalog.json"
           fi
           node release/build_catalog.js \
             --repo "${{ github.repository }}" \

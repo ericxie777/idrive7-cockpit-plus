@@ -386,6 +386,7 @@ function testFullviewUpstreamPatcherAndExtraCatalog() {
     '    }',
     '    return true;',
     '}',
+    '    const float a = opaque_ ? drawn_params().opacity * fade_ : 0.0f;',
     '    blocks_shown_ = parked_ = false;',
     '    if (edge_.on() && drawn_params().rect != edge_at_) {   /* the edge\'s quads and blur follow the rect */',
     '        drop_edge_quads();',
@@ -428,6 +429,7 @@ function testFullviewUpstreamPatcherAndExtraCatalog() {
     '    const bool indexed = map && map_fx_ && edge_fx_[2];',
     '    e.layer.reset(new VideoLayer(id, target, ++seq_, pacer_for(target), atlas_fx_, indexed ? map_fx_ : block_fx_,',
     '                                 vp, now_ms, indexed));',
+    '    LayerHost &l = layer_hosts_[std::make_pair(hosted, owner)];',
     '                if (ed.on() && !edge_effects())',
     '                    ed = VideoEdge();',
     '                auto *video = static_cast<VideoLayer *>(e.layer.get());',
@@ -642,6 +644,9 @@ function testFullviewUpstreamPatcherAndExtraCatalog() {
   assert.ok(fs.readFileSync(path.join(crDir, 'src', 'compositor.cpp'), 'utf8').includes('Compositor::mask_effects()'));
   assert.ok(fs.readFileSync(path.join(crDir, 'src', 'compositor.cpp'), 'utf8').includes('h.edge.any()'));
   assert.ok(fs.readFileSync(path.join(crDir, 'src', 'server.cpp'), 'utf8').includes('"host_mask"'));
+  assert.ok(fs.readFileSync(path.join(crDir, 'src', 'server.cpp'), 'utf8').includes('"host_mask_bezel"'));
+  assert.ok(fs.readFileSync(path.join(crDir, 'src', 'compositor.cpp'), 'utf8').includes('host mask shader unavailable'));
+  assert.ok(vlCppOut.includes('u_mask.x > 3.5') && vlCppOut.includes('smoothstep(-0.75, 0.75, sd)'));
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(crDir, 'component.json'), 'utf8')).uninstallable, true);
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(wocDir, 'component.json'), 'utf8')).uninstallable, true);
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(wocAppDir, 'package', 'package.json'), 'utf8')).version, '0.7.1');
@@ -703,7 +708,7 @@ function testOverlayRendererFullviewMapHost() {
 
   const calls = { hosts: [], unhosts: [], effects: [], sets: [], uniforms: [] };
   class StubCR extends EventEmitter {
-    constructor() { super(); this._next = 1; this.targets = 'map:1088x480,panel:1920x720,hud:800x480'; this.hostLayers = true; this.hostMask = true; this.renderState = true; }
+    constructor() { super(); this._next = 1; this.targets = 'map:1088x480,panel:1920x720,hud:800x480'; this.hostLayers = true; this.hostMask = true; this.hostMaskBezel = true; this.renderState = true; }
     connect() { this.emit('ready'); }
     close() {}
     image() { return this._next++; }
@@ -725,34 +730,29 @@ function testOverlayRendererFullviewMapHost() {
   r.render(model, { enabled: true, clusterSlotMode: 'panel_only', mapHostMode: 'fullview_dials' }, 960);
   assert.strictEqual(r.lastSummary.showClusterSpeed, false, 'cold-boot guard must suppress auto speed before map hosting is live');
 
-  // 1b. Once hosting reports live, default fullview_dials sends cropped 1632x540 (y=76..616) mask_mode: 1 and auto-enables speed overlay
+  // 1b. Once hosting reports live, default fullview_dials sends 1768x624 (x=76..1844, y=26..650) mask_mode: 4 (hard-edge G06 bezel, zero feather) and auto-enables speed overlay
   r.cr.emit('hosting', 'map', { state: 'live' });
   r.render(model, { enabled: true, clusterSlotMode: 'panel_only', mapHostMode: 'fullview_dials' }, 1000);
   assert.ok(calls.hosts.length >= 1);
   const lastHost = calls.hosts[calls.hosts.length - 1];
   assert.strictEqual(lastHost.into, 'panel');
   assert.deepStrictEqual(lastHost.opts, {
-    target: 'map', x: 144, y: 76, w: 1632, h: 540, src_x: 0, src_y: 50, src_w: 1088, src_h: 360, shown: 1, mask_mode: 1, mask_feather: 52
+    target: 'map', x: 76, y: 26, w: 1768, h: 624, src_x: 0, src_y: 36, src_w: 1088, src_h: 384, shown: 1, mask_mode: 4, mask_feather: 0
   });
   assert.strictEqual(calls.effects.length, 0, 'video-shader cutout must NOT create any separate effect layer');
-  assert.strictEqual(r.lastSummary.bezelMaskMode, 'dials');
+  assert.strictEqual(r.lastSummary.bezelMaskMode, 'g06_bezel');
   assert.strictEqual(r.lastSummary.showClusterSpeed, true, 'speed overlay auto-enables in calibrated fullview_dials mode once map is live');
 
-  // 2. Legacy fullview normalizes to fullview_dials (mask_mode: 1) and adjusts tight/wide feathering
+  // 2. Legacy fullview and legacy mapBezelFeather settings must keep fixed mask_mode: 4 and mask_feather: 0
   r.render(model, { enabled: true, clusterSlotMode: 'panel_only', mapHostMode: 'fullview', mapBezelFeather: 'tight' }, 1040);
-  assert.strictEqual(calls.hosts[calls.hosts.length - 1].opts.mask_mode, 1);
-  assert.strictEqual(calls.hosts[calls.hosts.length - 1].opts.mask_feather, 36);
+  assert.strictEqual(calls.hosts[calls.hosts.length - 1].opts.mask_mode, 4);
+  assert.strictEqual(calls.hosts[calls.hosts.length - 1].opts.mask_feather, 0);
   assert.strictEqual(r.lastSummary.hostModeActive, 'fullview_dials');
   assert.strictEqual(r.lastSummary.showClusterSpeed, true);
 
-  r.render(model, { enabled: true, clusterSlotMode: 'panel_only', mapHostMode: 'fullview_dials', mapBezelFeather: 'wide' }, 1080);
-  assert.strictEqual(calls.hosts[calls.hosts.length - 1].opts.mask_mode, 1);
-  assert.strictEqual(calls.hosts[calls.hosts.length - 1].opts.mask_feather, 84);
-
-  // 2b. Custom feather width ('custom' + mapBezelFeatherCustomPx = 44 -> sends mask_feather: 44)
   r.render(model, { enabled: true, clusterSlotMode: 'panel_only', mapHostMode: 'fullview_dials', mapBezelFeather: 'custom', mapBezelFeatherCustomPx: 44 }, 1090);
-  assert.strictEqual(calls.hosts[calls.hosts.length - 1].opts.mask_mode, 1);
-  assert.strictEqual(calls.hosts[calls.hosts.length - 1].opts.mask_feather, 44);
+  assert.strictEqual(calls.hosts[calls.hosts.length - 1].opts.mask_mode, 4);
+  assert.strictEqual(calls.hosts[calls.hosts.length - 1].opts.mask_feather, 0);
 
   // 3. Center Small Map ('center_panel' / legacy 'center') unhosts map to native 0x100 (authentic OEM trapezoid cutout)
   // while keeping panel 0x203 active (outer vitals + self-drawn BC right_widget) and NOT auto-enabling redrawn speed!
@@ -843,18 +843,18 @@ function testClusterWidgetPlateToggles() {
     return n;
   }
 
-  // 1. Default plate configuration: adaptive iOS27 Glass, dark fallback before theme is detected.
+  // 1. Default plate configuration: speed frameless, nav widgets light translucent glass ('glass_light', neutral RGB)
   r.render(model, { enabled: true, mapHostMode: 'fullview_dials', clusterSpeedOverlay: 'on' }, 2000);
   assert.strictEqual(r.layers.guidance_turn_card.visible, true, 'turn card must read maneuver from hn.show when hn.guide is provider string');
   assert.strictEqual(r.layers.guidance_turn_card.rect.y, 18, 'turn card relocated into 5AU top-center pocket');
   assert.strictEqual(r.layers.lane_guidance, undefined, 'cluster lane_guidance layer must be removed (stock OEM cluster lanes used)');
-  assert(pxAt(r.layers.speed.cv, 24, 10)[3]>100, 'speed default glass must be visible');
+  assert.strictEqual(pxAt(r.layers.speed.cv, 24, 10)[3], 0, 'speed default frameless body sample must be transparent');
   assert.strictEqual(pxAt(r.layers.guidance_turn_card.cv, 0, 0)[3], 0, 'card corner must remain transparent');
   for (const name of ['guidance_turn_card', 'eta_pill']) {
     const cv = r.layers[name].cv;
     const p = pxAt(cv, Math.round(cv.w / 2), 10);
-    assert.ok(p[3] >= 145 && p[3] <= 248, `${name} adaptive dark glass must be translucent (got alpha=${p[3]})`);
-    assert.ok(Math.abs(p[2] - p[0]) <= 40, `${name} glass plate must be neutral charcoal without blue tint (rgb=${p.slice(0, 3).join(',')})`);
+    assert.ok(p[3] >= 80 && p[3] <= 130, `${name} glass_light plate must be lighter translucent (got alpha=${p[3]})`);
+    assert.ok(Math.abs(p[2] - p[0]) <= 14, `${name} glass plate must be neutral charcoal without blue tint (rgb=${p.slice(0, 3).join(',')})`);
   }
 
   // 2. Test deep 'glass', frosted 'glass_frost', 'outline_only', and frameless 'none' plate styles
