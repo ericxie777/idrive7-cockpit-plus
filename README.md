@@ -4,12 +4,11 @@
 
 [English](README_EN.md)
 
-## r6 功能摘要
+## r7 功能摘要
 
-- 地图 `mask_mode=4` 左右与顶部边界向外扩 **`5 px`**，完全贴齐原厂白色外框内沿消除细黑缝（底边封顶 `wy <= 645`，确保 `GEAR_WIN` 零侵入）。`cluster-render` 独立升版至 **`2.9.14`** 单编。
-- 重绘补齐原厂白色外框上下各一段缺口（低层级 `bezel_bridge_top` / `bezel_bridge_bot`，两端渐隐过渡，位于导航卡/ETA/时速表下方）。
-- 导航主卡与车道副卡间距保持 **`2 px`**；移除所有卡片背景的描边、顶部白雾高光渐层（`sheenPeak`）及外扩阴影（`shadows`），改为纯粹均匀清透的半透明黑底。
-- 新增并默认启用 **`290×290` `0–8` 连续转速圆弧时速表**（`arc_rpm`，纯黑圆底、平滑连续外圈 RPM 圆弧、`7–8k` 暗红红线区、细内环与 `0–8` 刻度数字、中央大号时速与 `km/h`、数字档位 `P/R/N/D1..D8/S1..S8/M1..M8` 及底部开口 `RPM X1000`），保留所有原版 `speedPlate` 选项可切换。
+- 地图 `mask_mode=4` 顶部中段无白框区拉平为纯水平线（`wy = 36.0`，`6 px` 平滑切线过渡接入两侧白框弧线），使其与导航卡上沿严格平行。`cluster-render` 独立升版至 **`2.9.15`** 单编；其余组件（`waze-on-cluster 2.9.15`、`robertn_waze_cluster 0.7.1`、`FullView Companion 1.2.26`）原版复用。
+- 移除顶部多余白线；底部白框补桥（`bezel_bridge_bot`）下移至 `y = 647.5`（位于地图底边下方黑底区，冷白 `#f6f8fc` 线宽 `~3.3 px` 两端渐隐衔接原厂底白线，距 `GEAR_WIN` 保持 `176 px` 安全余量）。
+- 取消转速圈与旧方形时速卡，统一改为**极简圆形纯时速卡**（仅显示放大后的数字时速 + `km/h`，沿用现有清透纯黑背景选项，默认 `glass_light`），并提供 **`180 px` / `200 px` / `220 px`** 三档尺寸选择。
 
 ## 安装与更新
 
@@ -29,6 +28,16 @@
 ## Eric 版本修改记录
 
 <!-- eric-release-log:start -->
+### eric-v0.10.6-r7 · 2026-12-30
+
+基于 Hyperionism v0.10.6；MGU Store 安装版本 0.10.607；`cluster-render` 2.9.15（单编）；`waze-on-cluster` 2.9.15、`robertn_waze_cluster` 0.7.1 与 FullView Companion 1.2.26（不变，复用上游）。
+
+- 地图 `mask_mode=4` 顶部无白框区拉平为纯水平线（`wy = 36.0`，平滑接入两侧白框弧线），与导航卡上沿平行。
+- 移除顶部人工补线；底部白框补桥下移对齐至 `y = 647.5`（冷白色 `#f6f8fc`，位于地图下方黑底区，严格避开 `GEAR_WIN`）。
+- 取消转速圈与旧方形时速样式，改为极简圆形纯时速卡（仅显示放大后的数字时速与单位，沿用现有清透背景深浅选项，默认 `glass_light`），支持 `180 / 200 / 220 px` 三档尺寸。
+
+[发行包与说明](https://github.com/ericxie777/idrive7-cockpit-plus/releases/tag/eric-v0.10.6-r7)
+
 ### eric-v0.10.6-r6 · 2026-12-30
 
 基于 Hyperionism v0.10.6；MGU Store 安装版本 0.10.606；`cluster-render` 2.9.14（单编）；`waze-on-cluster` 2.9.15、`robertn_waze_cluster` 0.7.1 与 FullView Companion 1.2.26（不变，复用上游）。

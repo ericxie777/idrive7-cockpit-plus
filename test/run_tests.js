@@ -3308,8 +3308,9 @@ function inBox(x, y, box) {
         assert.strictEqual(r.layers.eta_pill.rect.y, 628);
         assert(!r.layers.guidance_turn_card || !r.layers.guidance_turn_card.visible, 'turn card must wait until within trigger distance');
         assert.strictEqual(r.layers.speed.visible, true);
-        assert.strictEqual(r.layers.speed.rect.x, SPEED_BASE.x);
-        assert.strictEqual(r.layers.speed.cv.d[3], 0, 'frameless digital speed corners must remain transparent');
+        assert.strictEqual(r.layers.speed.rect.w, 180);
+        assert.strictEqual(r.layers.speed.rect.h, 180);
+        assert.strictEqual(r.layers.speed.cv.d[3], 0, 'circular digital speed corners must remain transparent');
 
         // Verify scalable speed / turn card / ETA pill + sporty italic speed + turnCardAlign & turnCardTextOffsetX
         const sportRes = Object.assign({}, settings, {
@@ -3318,7 +3319,7 @@ function inBox(x, y, box) {
             etaPillScale: 'large',
         });
         r.render(model, sportRes, 1300);
-        assert(r.layers.speed.rect.w > SPEED_BASE.w, 'speedScale=large must enlarge speed canvas');
+        assert.strictEqual(r.layers.speed.rect.w, 200, 'speedScale=large must enlarge circular speed canvas to 200px');
         assert(r.layers.eta_pill.rect.w > ETA_PILL_BASE.w, 'etaPillScale=large must enlarge ETA capsule');
         r.render(model, settings, 1400);
 
@@ -8824,10 +8825,10 @@ function inBox(x, y, box) {
         assert.strictEqual(mg.visible, true, 'offline-changed GPU marquee must reveal once drained');
         rReal.close();
 
-        // 8. app.json must keep default 192 MB budget (no memoryKB override), brakeIndicator default 'off', and synced 0.10.606 / 1.2.26 / 2.9.15 versions
+        // 8. app.json must keep default 192 MB budget (no memoryKB override), brakeIndicator default 'off', and synced 0.10.607 / 1.2.26 / 2.9.15 versions
         const appSpec2 = JSON.parse(fs.readFileSync(path.join(APP_DIR, 'app.json'), 'utf8'));
         assert.strictEqual(appSpec2.memoryKB, undefined, 'app.json must NOT set memoryKB override');
-        assert.strictEqual(appSpec2.version, '0.10.606', 'app.json version must be 0.10.606');
+        assert.strictEqual(appSpec2.version, '0.10.607', 'app.json version must be 0.10.607');
         assert.strictEqual(appSpec2.requires['cockpit-fullview'], '1.2.26', 'app.json must require cockpit-fullview 1.2.26');
         assert.strictEqual(appSpec2.requires['waze-on-cluster'], '2.9.15', 'app.json must require waze-on-cluster 2.9.15');
         const brakeItem = appSpec2.settings.find((it) => it && it.key === 'brakeIndicator');

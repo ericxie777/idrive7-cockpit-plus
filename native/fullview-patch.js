@@ -16,7 +16,7 @@ const path = require('path');
 const UPSTREAM_PINS = {
   idriveAppsRepo: 'robertnisipeanu/idrive-apps',
   idriveAppsCommit: '2cafdd61153b2b285aa34c2ba6c79347f2b53926',
-  clusterRenderVersion: '2.9.14',
+  clusterRenderVersion: '2.9.15',
   wazeOnClusterVersion: '2.9.15',
   robertnWazeAppVersion: '0.7.1'
 };
@@ -112,7 +112,8 @@ const MASK_VIDEO_SHADERS_CPP = [
   '                float t2 = tTop * tTop;',
   '                float topY = 29.46 + t2 * (77.60 + t2 * (-73.51 + 57.24 * t2));',
   '                float dTop = (tTop * (155.20 + t2 * (-294.04 + 343.44 * t2))) * (1.0 / 620.0);',
-  '                float sdTop = (topY - wy) / sqrt(1.0 + dTop * dTop) - 5.0;',
+  '                float sdTopCurve = (topY - wy) / sqrt(1.0 + dTop * dTop) - 5.0;',
+  '                float sdTop = -smin_m(-sdTopCurve, -(36.0 - wy), 6.0);',
   '                float sdBot = wy - 645.0;',
   '                float sd = -smin_m(-sdSide, -sdTop, 10.0);',
   '                sd = -smin_m(-sd, -sdBot, 14.0);',
@@ -286,7 +287,8 @@ void main() {
                 float t2 = tTop * tTop;
                 float topY = 29.46 + t2 * (77.60 + t2 * (-73.51 + 57.24 * t2));
                 float dTop = (tTop * (155.20 + t2 * (-294.04 + 343.44 * t2))) * (1.0 / 620.0);
-                float sdTop = (topY - wy) / sqrt(1.0 + dTop * dTop) - 5.0;
+                float sdTopCurve = (topY - wy) / sqrt(1.0 + dTop * dTop) - 5.0;
+                float sdTop = -smin_m(-sdTopCurve, -(36.0 - wy), 6.0);
                 float sdBot = wy - 645.0;
                 float sd = -smin_m(-sdSide, -sdTop, 10.0);
                 sd = -smin_m(-sd, -sdBot, 14.0);

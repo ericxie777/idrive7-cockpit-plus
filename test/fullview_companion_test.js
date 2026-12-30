@@ -866,7 +866,7 @@ function testClusterWidgetPlateToggles() {
     turnCardPlate: 'glass_frost',
     etaPillPlate: 'outline_only'
   }, 2100);
-  const spGlass = pxAt(r.layers.speed.cv, 24, 10);
+  const spGlass = pxAt(r.layers.speed.cv, 90, 20);
   assert.ok(spGlass[3] >= 135 && Math.abs(spGlass[2] - spGlass[0]) <= 14, 'speed glass plate must render cleanly with neutral deep fill');
   const tcFrost = pxAt(r.layers.guidance_turn_card.cv, Math.round(r.layers.guidance_turn_card.cv.w / 2), 10);
   assert.ok(tcFrost[3] >= 90 && tcFrost[3] <= 125 && tcFrost[0] === 0, `turnCardPlate=glass_frost must render clean pure-black translucent plate (got rgba=${tcFrost.join(',')})`);

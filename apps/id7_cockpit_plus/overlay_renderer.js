@@ -282,7 +282,7 @@ const MAP_ETA_PILL_BASE = { x: 364, y: 422, w: 360, h: 44 };
 
 const CLUSTER_LAYER_NAMES = ['below_speed', 'gear_d', 'brake_rail', 'corner_left', 'corner_right'];
 const PANEL_ALL_LAYERS = [
-    'bezel_bridge_top', 'bezel_bridge_bot',
+    'bezel_bridge_bot',
     'below_speed', 'gear_d', 'gear_badge', 'cabin_temp', 'brake_rail', 'corner_left', 'corner_right',
     'hv_soc_gauge', 'right_widget', 'speed', 'guidance_turn_card', 'eta_pill', 'cluster_cid_lane',
 ];
@@ -322,78 +322,37 @@ function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 function resolvePlateStyle(val, defStyle) {
     if (val === 'none' || val === false) return 'none';
-    if (val === 'arc_rpm' || val === 'glass' || val === 'glass_light' || val === 'glass_frost' || val === 'outline_only') return val;
+    if (val === 'glass' || val === 'glass_light' || val === 'glass_frost' || val === 'outline_only') return val;
     if (val === true) return defStyle || 'glass_light';
     return defStyle || 'glass_light';
 }
 
-function formatArcDialGear(t) {
-    if (!t) return 'P';
-    const stage = t.stage ? String(t.stage) : '';
-    const prog = t.program ? String(t.program) : '';
-    const hasNum = typeof t.gear === 'number' && isFinite(t.gear) && t.gear >= 1 && t.gear <= 8;
-    if (stage === 'P') return 'P';
-    if (stage === 'R') return 'R';
-    if (stage === 'N') return 'N';
-    if (stage === 'D') {
-        const prefix = prog === 'M' ? 'M' : (prog === 'S' ? 'S' : 'D');
-        return hasNum ? (prefix + Math.round(t.gear)) : prefix;
-    }
-    return hasNum ? ((prog === 'M' ? 'M' : (prog === 'S' ? 'S' : 'D')) + Math.round(t.gear)) : 'P';
-}
-
-function g06TopBezelY(wx) {
-    const ax = Math.abs(wx - 960.0);
-    const t = Math.min(1.3, ax / 620.0);
-    const t2 = t * t;
-    return 29.46 + t2 * (77.60 + t2 * (-73.51 + 57.24 * t2));
-}
-
-function paintBezelBridgeTop(cv, ox, oy) {
-    cv.clear(COL.clear);
-    const xStart = 700, xEnd = 1220;
-    const strokeR = 1.65; // ~3.3 px visual stroke matching OEM white outer bezel
-    const d = cv.d;
-    for (let lx = 0; lx < cv.w; lx++) {
-        const wx = ox + lx;
-        if (wx < xStart || wx > xEnd) continue;
-        // Soft taper at both ends so the bridge blends into the OEM white bezel seamlessly
-        const endDist = Math.min(wx - xStart, xEnd - wx);
-        const endFade = Math.min(1, endDist / 16);
-        const targetY = g06TopBezelY(wx) - 2.0; // align centered on outer white border
-        const ly0 = Math.max(0, Math.floor(targetY - oy - strokeR - 1.5));
-        const ly1 = Math.min(cv.h - 1, Math.ceil(targetY - oy + strokeR + 1.5));
-        for (let ly = ly0; ly <= ly1; ly++) {
-            const dist = Math.abs((oy + ly) - targetY);
-            const aa = Math.max(0, Math.min(1, strokeR + 0.6 - dist));
-            const a = Math.round(238 * aa * endFade);
-            if (a <= 0) continue;
-            const i = (ly * cv.w + lx) * 4;
-            d[i] = 242; d[i + 1] = 244; d[i + 2] = 248; d[i + 3] = a;
-        }
-    }
+function speedCircleDiameter(speedScale) {
+    if (speedScale === 'xlarge') return 220;
+    if (speedScale === 'large') return 200;
+    return 180;
 }
 
 function paintBezelBridgeBot(cv, ox, oy) {
     cv.clear(COL.clear);
-    const xStart = 706, xEnd = 1214;
-    const targetY = 644.0;
+    const xStart = 716, xEnd = 1204;
+    const targetY = 647.5;
     const strokeR = 1.65;
     const d = cv.d;
     for (let lx = 0; lx < cv.w; lx++) {
         const wx = ox + lx;
         if (wx < xStart || wx > xEnd) continue;
         const endDist = Math.min(wx - xStart, xEnd - wx);
-        const endFade = Math.min(1, endDist / 16);
+        const endFade = Math.min(1, endDist / 10);
         const ly0 = Math.max(0, Math.floor(targetY - oy - strokeR - 1.5));
         const ly1 = Math.min(cv.h - 1, Math.ceil(targetY - oy + strokeR + 1.5));
         for (let ly = ly0; ly <= ly1; ly++) {
             const dist = Math.abs((oy + ly) - targetY);
             const aa = Math.max(0, Math.min(1, strokeR + 0.6 - dist));
-            const a = Math.round(238 * aa * endFade);
+            const a = Math.round(248 * aa * endFade);
             if (a <= 0) continue;
             const i = (ly * cv.w + lx) * 4;
-            d[i] = 242; d[i + 1] = 244; d[i + 2] = 248; d[i + 3] = a;
+            d[i] = 246; d[i + 1] = 248; d[i + 2] = 252; d[i + 3] = a;
         }
     }
 }
@@ -2173,7 +2132,7 @@ class OverlayRenderer {
         const turnCardAlign = 'center';
         const turnCardTextOffsetX = clamp(Math.round(Number(s.turnCardTextOffsetX) || 0), -80, 80);
         const etaPillScale = scaleFactorOf(s.etaPillScale);
-        const speedPlate = resolvePlateStyle(s.speedPlate, 'arc_rpm');
+        const speedPlate = resolvePlateStyle(s.speedPlate, 'glass_light');
         const belowSpeedPlate = resolvePlateStyle(s.belowSpeedPlate, 'none');
         const turnCardPlate = resolvePlateStyle(s.turnCardPlate, 'glass_light');
         const etaPillPlate = resolvePlateStyle(s.etaPillPlate, 'glass_light');
@@ -2525,27 +2484,18 @@ class OverlayRenderer {
         // 1. CLUSTER PANEL LAYERS (slot 0x203)
         let panelTurnRect = null;
         if (panelAllowed) {
-            // 1. White outer bezel top/bottom gap bridges (G06 mask_mode=4, low z below all cards)
+            // 1. White outer bezel bottom gap bridge aligned to OEM bottom white bar (y=647.5, strictly clear of GEAR_WIN x=1380..1460)
             const showBezelBridge = this.bezelMaskMode === 'g06_bezel';
             if (showBezelBridge) {
-                const topBr = { x: 688, y: 24, w: 544, h: 32 };
-                const botBr = { x: 680, y: 639, w: 560, h: 10 };
-                const lBt = this._ensureOrLocal('bezel_bridge_top', Object.assign({ target: 'panel', visible: true, z: 2 }, topBr));
-                if (lBt._renderedKey !== 'g06_top_v1' || (this.cr && !lBt.prevBuf)) {
-                    paintBezelBridgeTop(lBt.cv, topBr.x, topBr.y);
-                    lBt._renderedKey = 'g06_top_v1';
-                }
-                this._setVisible('bezel_bridge_top', true);
-                this._upload('bezel_bridge_top');
+                const botBr = { x: 696, y: 644, w: 528, h: 10 };
                 const lBb = this._ensureOrLocal('bezel_bridge_bot', Object.assign({ target: 'panel', visible: true, z: 2 }, botBr));
-                if (lBb._renderedKey !== 'g06_bot_v1' || (this.cr && !lBb.prevBuf)) {
+                if (lBb._renderedKey !== 'g06_bot_v2' || (this.cr && !lBb.prevBuf)) {
                     paintBezelBridgeBot(lBb.cv, botBr.x, botBr.y);
-                    lBb._renderedKey = 'g06_bot_v1';
+                    lBb._renderedKey = 'g06_bot_v2';
                 }
                 this._setVisible('bezel_bridge_bot', true);
                 this._upload('bezel_bridge_bot');
             } else {
-                this._setVisible('bezel_bridge_top', false);
                 this._setVisible('bezel_bridge_bot', false);
             }
 
@@ -2562,23 +2512,23 @@ class OverlayRenderer {
                 this._setVisible('below_speed', false);
             }
 
-            // 1a2. Motorsport Digital Speed Overlay (arc_rpm 290x290 dial or classic 264x108 readout)
+            // 1a2. Circular Digital Speed Overlay (180 / 200 / 220 px diameter; speed + unit only)
             if (showClusterSpeed || (preview === 'speed_overlay')) {
                 const spNx = clamp(Number(s.speedOverlayNudgeX) || 0, -300, 960);
                 const spNy = clamp(Number(s.speedOverlayNudgeY) || 0, -300, 220);
                 const spCustom = Boolean(layoutState && layoutState.customKeys && layoutState.customKeys.speed);
-                const isArcDial = speedPlate === 'arc_rpm';
-                const spW = Math.round((isArcDial ? 290 : SPEED_BASE.w) * speedScale);
-                const spH = Math.round((isArcDial ? 290 : SPEED_BASE.h) * speedScale);
+                const spDiam = speedCircleDiameter(s.speedScale);
+                const spW = spDiam;
+                const spH = spDiam;
                 const spBaseCx = SPEED_BASE.x + Math.round(SPEED_BASE.w / 2);
-                const spBaseCy = isArcDial ? 345 : (SPEED_BASE.y + Math.round(SPEED_BASE.h / 2));
+                const spBaseCy = SPEED_BASE.y + Math.round(SPEED_BASE.h / 2);
                 const spScaledBase = {
                     x: spBaseCx - Math.round(spW / 2),
                     y: spBaseCy - Math.round(spH / 2),
                     w: spW,
                     h: spH,
                 };
-                const spRect = resolveWidgetRect(layoutState, 'speed', spCustom ? (isArcDial ? spScaledBase : SPEED_BASE) : spScaledBase, cx + spNx, cy + spNy, {
+                const spRect = resolveWidgetRect(layoutState, 'speed', spCustom ? spScaledBase : spScaledBase, cx + spNx, cy + spNy, {
                     minX: 140, maxX: 1780 - spScaledBase.w, minY: 40, maxY: 600 - spScaledBase.h,
                 });
                 const spdFmt = showClusterSpeed
@@ -2586,52 +2536,19 @@ class OverlayRenderer {
                     : formatSpeed(t.speedKmh, units, s.speedDisplayOffset);
                 const spCfg = layoutState.widgets.speed || SPEED_BASE;
                 const showSpdUnit = spCfg.showUnit !== false;
-                const effFontSz = spCustom ? (spCfg.fontSize || 84) : clamp(Math.round((spCfg.fontSize || 84) * speedScale), 48, 112);
-                const arcRpmRaw = (typeof t.rpm === 'number' && isFinite(t.rpm) && t.rpm >= 0) ? t.rpm : 0;
-                const arcOpts = isArcDial ? {
-                    rpm: Math.round(arcRpmRaw / 50) * 50,
-                    maxRpm: 8000,
-                    redlineRpm: 7000,
-                    gearText: formatArcDialGear(t),
-                } : null;
+                const effFontSz = spCustom ? (spCfg.fontSize || 84) : clamp(Math.round(84 * (spDiam / 180)), 48, 112);
                 if (preview === 'speed_overlay') mark('panel', spRect, 'speed', showClusterSpeed);
                 if (showClusterSpeed) {
-                    const plateOnSpd = speedPlate !== 'none' && speedPlate !== 'outline_only';
-                    const unitStrSpd = (showSpdUnit && spdFmt.unit) ? String(spdFmt.unit) : '';
-                    const unitSzSpd = clamp(Math.round(effFontSz * 0.29), 18, 30);
-                    const padXSpd = plateOnSpd ? 16 : 10;
-                    const gapSpd = Math.max(8, Math.round(effFontSz * 0.11));
-                    const tmpCv = (this.layers.speed && this.layers.speed.cv) || new Canvas(16, 16);
-                    const unitWSpd = unitStrSpd ? Math.ceil(tmpCv.textWidth(unitStrSpd, unitSzSpd, { font: 'bold' })) : 0;
-                    const digitRightX = unitStrSpd ? Math.max(48, spRect.w - padXSpd - unitWSpd - gapSpd) : spRect.w;
-                    const digitAlignSpd = unitStrSpd ? 'right' : 'center';
-                    const digitY = Math.round(spRect.h * 0.77);
-                    const gpuTextOn = false; // software map typography: single layer, no shadow, same phase as glass
-
-                    if (gpuTextOn) {
-                        if (speedPlate !== 'none' || showSpdUnit) {
-                            const lSpd = this._ensureOrLocal('speed', Object.assign({ target: 'panel', visible: true, z: 11 }, spRect));
-                            const spKey = ['GPU', spdFmt.unit, effFontSz, speedFontStyle, showSpdUnit ? 1 : 0, speedPlate, spRect.w, spRect.h].join('|');
-                            if (spKey !== lSpd._renderedKey || (this.cr && !lSpd.prevBuf)) {
-                                this._paintClusterSpeed(lSpd.cv, spdFmt, showSpdUnit, effFontSz, speedPlate, speedFontStyle, true, arcOpts);
-                                lSpd._renderedKey = spKey;
-                            }
-                            this._setVisible('speed', true);
-                            this._upload('speed');
-                        } else {
-                            this._setVisible('speed', false);
-                        }
-                    } else {
-                        this._setSpeedGpuVisible(false);
-                        const lSpd = this._ensureOrLocal('speed', Object.assign({ target: 'panel', visible: true, z: 12 }, spRect));
-                        const spKey = [spdFmt.value, spdFmt.unit, effFontSz, speedFontStyle, showSpdUnit ? 1 : 0, speedPlate, spRect.w, spRect.h, arcOpts ? (arcOpts.rpm + ':' + arcOpts.gearText) : ''].join('|');
-                        if (spKey !== lSpd._renderedKey || (this.cr && !lSpd.prevBuf)) {
-                            this._paintClusterSpeed(lSpd.cv, spdFmt, showSpdUnit, effFontSz, speedPlate, speedFontStyle, false, arcOpts);
-                            lSpd._renderedKey = spKey;
-                        }
-                        this._setVisible('speed', true);
-                        this._upload('speed');
+                    const gpuTextOn = false;
+                    this._setSpeedGpuVisible(false);
+                    const lSpd = this._ensureOrLocal('speed', Object.assign({ target: 'panel', visible: true, z: 12 }, spRect));
+                    const spKey = [spdFmt.value, spdFmt.unit, effFontSz, speedFontStyle, showSpdUnit ? 1 : 0, speedPlate, spRect.w, spRect.h].join('|');
+                    if (spKey !== lSpd._renderedKey || (this.cr && !lSpd.prevBuf)) {
+                        this._paintClusterSpeed(lSpd.cv, spdFmt, showSpdUnit, effFontSz, speedPlate, speedFontStyle, false);
+                        lSpd._renderedKey = spKey;
                     }
+                    this._setVisible('speed', true);
+                    this._upload('speed');
                     this._lastSpeedCtx = {
                         show: true,
                         spRect,
@@ -2642,7 +2559,6 @@ class OverlayRenderer {
                         gpuTextOn,
                         valStr: spdFmt.value,
                         unit: spdFmt.unit,
-                        arcOpts,
                     };
                 }
             }
@@ -5361,111 +5277,40 @@ class OverlayRenderer {
         if (!lSpd) return false;
         this._paintClusterSpeed(
             lSpd.cv, spdFmt, ctx.showUnit, ctx.effFontSz,
-            ctx.speedPlate, ctx.speedFontStyle, false, ctx.arcOpts
+            ctx.speedPlate, ctx.speedFontStyle, false
         );
         lSpd._renderedKey = [
             spdFmt.value, spdFmt.unit, ctx.effFontSz, ctx.speedFontStyle,
             ctx.showUnit ? 1 : 0, ctx.speedPlate, lSpd.rect.w, lSpd.rect.h,
-            ctx.arcOpts ? (ctx.arcOpts.rpm + ':' + ctx.arcOpts.gearText) : '',
         ].join('|');
         this._upload('speed');
         return true;
     }
 
-    _paintClusterSpeedArcDial(cv, spd, showUnit, arcOpts) {
+    _paintClusterSpeed(cv, spd, showUnit, fontSizeOpt, plateOpt, fontStyleOpt, skipDigits) {
         cv.clear(COL.clear);
-        const o = arcOpts || {};
-        const rpm = (typeof o.rpm === 'number' && isFinite(o.rpm) && o.rpm >= 0) ? o.rpm : 0;
-        const maxRpm = o.maxRpm || 8000;
-        const redlineRpm = o.redlineRpm || 7000;
-        const gearText = o.gearText ? String(o.gearText) : 'P';
+        const plateStyle = resolvePlateStyle(plateOpt, 'glass_light');
+        const alphas = { glass_light: 72, glass_frost: 104, glass: 148, outline_only: 28, none: 0 };
+        const bgAlpha = alphas[plateStyle] !== undefined ? alphas[plateStyle] : 72;
         const cx = cv.w / 2;
         const cy = cv.h / 2;
-        const sc = Math.min(cv.w, cv.h) / 290;
-        const dialR = Math.min(cv.w, cv.h) / 2 - 2;
-        cv.circle(cx, cy, dialR, '#000000');
-
-        const a0 = 225;
-        const sweep = 270;
-        const aEnd = a0 + sweep;
-        const rOut = dialR - Math.max(4, Math.round(8 * sc));
-        const rIn = rOut - Math.max(8, Math.round(14 * sc));
-        const rRing = rIn - Math.max(4, Math.round(6 * sc));
-        const rTickOut = rRing - 1;
-        const rTickIn = rRing - Math.max(4, Math.round(6 * sc));
-        const rNum = rIn - Math.max(14, Math.round(23 * sc));
-
-        cv.arc(cx, cy, rIn, rOut, a0, aEnd, '#26282e');
-        const redFrac = clamp(redlineRpm / maxRpm, 0, 1);
-        cv.arc(cx, cy, rIn, rOut, a0 + sweep * redFrac, aEnd, '#5a1a1a');
-
-        const frac = clamp(rpm / maxRpm, 0, 1);
-        if (frac > 0.005) {
-            const col = rpm >= redlineRpm ? '#ff3b30' : '#e8ecf0';
-            cv.arc(cx, cy, rIn, rOut, a0, a0 + sweep * frac, col);
+        const r = Math.min(cv.w, cv.h) / 2 - 2;
+        if (bgAlpha > 0 && r > 4) {
+            cv.circle(cx, cy, r, [0, 0, 0, bgAlpha]);
         }
-
-        cv.arc(cx, cy, rRing - Math.max(1, 1.2 * sc), rRing, a0, aEnd, '#5f6570');
-
-        const steps = Math.round(maxRpm / 1000);
-        const numSz = Math.max(12, Math.round(20 * sc));
-        for (let i = 0; i <= steps; i++) {
-            const deg = a0 + (sweep * i) / steps;
-            const rad = ((deg - 90) * Math.PI) / 180;
-            const cos = Math.cos(rad);
-            const sin = Math.sin(rad);
-            cv.line(
-                cx + cos * rTickIn, cy + sin * rTickIn,
-                cx + cos * rTickOut, cy + sin * rTickOut,
-                Math.max(1, 1.6 * sc), i >= 7 ? '#9e4848' : '#7c838e'
-            );
-            cv.text(String(i), Math.round(cx + cos * rNum), Math.round(cy + sin * rNum + numSz * 0.35),
-                numSz, i >= 7 ? '#c87070' : '#d8dee6', { font: 'map_semibold', align: 'center', literal: true });
-        }
-
-        const valStr = String(spd && spd.value !== undefined ? spd.value : '--');
-        const spdSz = Math.max(36, Math.round((valStr.length >= 3 ? 68 : 80) * sc));
-        cv.text(valStr, Math.round(cx), Math.round(cy + 10 * sc), spdSz, '#f2f5f8', { font: 'map_semibold', align: 'center', literal: true });
-        if (showUnit !== false && spd && spd.unit) {
-            cv.text(String(spd.unit), Math.round(cx), Math.round(cy + 36 * sc), Math.max(12, Math.round(19 * sc)), '#adb4be', { font: 'map_medium', align: 'center', literal: true });
-        }
-        const gearCol = gearText[0] === 'S' ? '#ff7a3d' : (gearText[0] === 'M' ? '#ff453a' : '#f2f5f8');
-        cv.text(gearText, Math.round(cx), Math.round(cy + 78 * sc), Math.max(18, Math.round(34 * sc)), gearCol, { font: 'map_semibold', align: 'center', literal: true });
-        cv.text('RPM X1000', Math.round(cx), Math.round(cy + dialR - 14 * sc), Math.max(9, Math.round(13 * sc)), '#8b929c', { font: 'map_semibold', align: 'center', literal: true });
-    }
-
-    _paintClusterSpeed(cv, spd, showUnit, fontSizeOpt, plateOpt, fontStyleOpt, skipDigits, arcOpts) {
-        const plateStyle = resolvePlateStyle(plateOpt, 'arc_rpm');
-        if (plateStyle === 'arc_rpm') {
-            this._paintClusterSpeedArcDial(cv, spd, showUnit, arcOpts);
-            return;
-        }
-        cv.clear(COL.clear);
-        if (plateStyle !== 'none') {
-            paintNaturalGlassPlate(cv, 18, { style: plateStyle });
-        }
-        const plateOn = plateStyle !== 'none' && plateStyle !== 'outline_only';
-        const drawSpd = plateOn ? drawTextClean : drawTextBoldShadow;
-        const fg = '#ffffff';
+        const drawSpd = bgAlpha > 0 ? drawTextClean : drawTextBoldShadow;
         const valStr = String(spd && spd.value !== undefined ? spd.value : '--');
         const unitStr = (showUnit !== false && spd && spd.unit) ? String(spd.unit) : '';
-        const sz = clamp(Number(fontSizeOpt) || 84, 48, 112);
-        const unitSz = clamp(Math.round(sz * 0.29), 18, 30);
-        const digitY = Math.round(cv.h * 0.77);
-        const font = 'map_semibold';
-        const unitFont = 'map_medium';
-        const unitW = unitStr ? Math.ceil(cv.textWidth(unitStr, unitSz, { font: unitFont })) : 0;
-        const pad = 16, gap = unitStr ? Math.max(8, Math.round(sz*.11)) : 0;
-        const right = unitStr ? cv.w - pad - unitW - gap : Math.round(cv.w/2);
-        let ds = sz;
-        const stepAt = size => Math.max.apply(null, '0123456789-'.split('').map(c => cv.textWidth(c,size,{font})));
-        while (ds > 36 && stepAt(ds)*Math.max(3,valStr.length) > cv.w-2*pad-unitW-gap) ds--;
-        const step = stepAt(ds);
-        const start = unitStr ? right - valStr.length*step : right - valStr.length*step/2;
-        if (!skipDigits) for (let i=0; i<valStr.length; i++) {
-            drawSpd(cv, valStr[i], Math.round(start+(i+.5)*step), digitY, ds, fg, { font, align:'center', literal:true });
+        const sc = Math.min(cv.w, cv.h) / 180;
+        const spdSz = Math.max(38, Math.round((valStr.length >= 3 ? 66 : 84) * sc));
+        const unitSz = Math.max(14, Math.round(22 * sc));
+        const digitY = unitStr ? Math.round(cy + 16 * sc) : Math.round(cy + 28 * sc);
+        if (!skipDigits) {
+            drawSpd(cv, valStr, Math.round(cx), digitY, spdSz, '#ffffff', { font: 'map_semibold', align: 'center', literal: true });
         }
-        if (unitStr) drawSpd(cv, unitStr, right+gap, digitY, unitSz, fg, { font:unitFont, align:'left', literal:true });
+        if (unitStr) {
+            drawSpd(cv, unitStr, Math.round(cx), Math.round(cy + 48 * sc), unitSz, '#e6ebf2', { font: 'map_medium', align: 'center', literal: true });
+        }
     }
 
     _paintClusterTurnCard(cv, guide, units, plateOpt, scaleOpt, alignOpt, textOffsetXOpt) {

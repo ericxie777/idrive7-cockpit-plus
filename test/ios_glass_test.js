@@ -126,7 +126,7 @@ for(const [idx,theme] of ['day','night'].entries()){
  const t=r.layers.guidance_turn_card, lane=r.layers.cluster_cid_lane,speed=r.layers.speed;
  assert.strictEqual(t.cv.w,400);assert.strictEqual(t.cv.h,110);
  assert.strictEqual(lane.cv.w,t.cv.w);assert.strictEqual(lane.rect.y,t.rect.y+t.cv.h+2);
- assert.strictEqual(speed.cv.w,264);assert.strictEqual(speed.cv.h,108);
+ assert.strictEqual(speed.cv.w,180);assert.strictEqual(speed.cv.h,180);
  assert(at(t.cv,0,0)[3]===0);
  const pix=at(t.cv,30,50);
  if(fixedPlate)assert.deepStrictEqual(Buffer.from(t.cv.d),fixedPlate,'day/night must produce identical Hyperionism plate and text');else fixedPlate=Buffer.from(t.cv.d);
@@ -148,12 +148,12 @@ for(const [idx,theme] of ['day','night'].entries()){
 // Legacy persisted ios_glass must safely fall back to Hyperionism defaults
 r.render(m,Object.assign({},cfg,{turnCardPlate:'ios_glass',etaPillPlate:'ios_glass',speedPlate:'ios_glass'}),3100);
 assert.deepStrictEqual(Buffer.from(r.layers.guidance_turn_card.cv.d),fixedPlate,'legacy ios_glass falls back to glass_light');
-assert.strictEqual(at(r.layers.speed.cv,10,10)[3],0,'legacy speed ios_glass falls back to arc_rpm (transparent outside circle)');
+assert.strictEqual(at(r.layers.speed.cv,10,10)[3],0,'legacy speed ios_glass falls back to glass_light (transparent outside circle)');
 m.cidVision.lane.active=false;r.render(m,cfg,3500);assert(!r.layers.cluster_cid_lane.visible);
 r.render(m,Object.assign({},cfg,{turnCardPlate:'none'}),4000);assert(r.layers.guidance_turn_card.cv.d[(10*400+10)*4+3]===0);
 const settings=require(path.join(APP_DIR,'app.json')).settings;
 assert(!settings.some(x=>x.key==='clusterMBadge'),'clusterMBadge must be removed');
-for(const [key,def] of [['turnCardPlate','glass_light'],['etaPillPlate','glass_light'],['speedPlate','arc_rpm'],['belowSpeedPlate','none']]){
+for(const [key,def] of [['turnCardPlate','glass_light'],['etaPillPlate','glass_light'],['speedPlate','glass_light'],['belowSpeedPlate','none']]){
  const setting=settings.find(x=>x.key===key);assert.strictEqual(setting.default,def);
  assert(!setting.options.some(x=>x[0]==='ios_glass'),'iOS27 Glass option must be removed from '+key);
 }
