@@ -4693,7 +4693,15 @@ class OverlayRenderer {
             if (useStandaloneGearBadge || (previewGear && gearDisplay !== 'next_to_d')) {
                 const gbNx = clamp(gearNudgeX, -300, 1220);
                 const gbNy = clamp(gearNudgeY, -360, 230);
-                const gbRect = resolveWidgetRect(layoutState, 'gear_badge', GEAR_BADGE_BASE, cx + gbNx, cy + gbNy, {
+                const gbBase = (showClusterSpeed && spRect)
+                    ? {
+                        x: spRect.x + Math.round((spRect.w - GEAR_BADGE_BASE.w) / 2),
+                        y: spRect.y + spRect.h + 8,
+                        w: GEAR_BADGE_BASE.w,
+                        h: GEAR_BADGE_BASE.h,
+                    }
+                    : GEAR_BADGE_BASE;
+                const gbRect = resolveWidgetRect(layoutState, 'gear_badge', gbBase, cx + gbNx, cy + gbNy, {
                     minX: 140, maxX: 1760 - GEAR_BADGE_BASE.w, minY: 40, maxY: 710 - GEAR_BADGE_BASE.h,
                 });
                 // Never allow gear badge into KOMBI4 GEAR_WIN (x=1380..1460, y=646..720) or M-cluster bottom-right safe zone
@@ -8641,10 +8649,9 @@ class OverlayRenderer {
     _paintRightJunction(cv, junc, ox, oy, turnDistMeters) {
         cv.clear(COL.clear);
         if (!junc || !junc.rgba || !junc.w || !junc.h) return;
-        // Minimalist OEM full-bleed 4:3 rounded card inside KOMBI4 right-wing safe pocket
+        // Minimalist borderless OEM full-bleed 4:3 rounded card (Option A: clean r=18px AA corners, zero outer/inner border)
         // (world x=1300..1644, y=204..468: >=14px clear of right tach bezel ticks & >=22px above GEAR_WIN)
         const cardX = 56, cardY = 116, cardW = 344, cardH = 264;
-        cv.roundRect(cardX - 2, cardY - 2, cardW + 4, cardH + 4, 16, [0, 0, 0, 110]);
         const imgX = cardX;
         const imgY = cardY;
         const imgW = cardW;
@@ -8652,7 +8659,7 @@ class OverlayRenderer {
         const sw = junc.w, sh = junc.h, rgba = junc.rgba;
         const scaleX = sw / imgW;
         const scaleY = sh / imgH;
-        const rad = 14;
+        const rad = 18;
         for (let py = 0; py < imgH; py++) {
             const dy = imgY + py;
             if (dy < 0 || dy >= cv.h) continue;
@@ -8662,26 +8669,27 @@ class OverlayRenderer {
             const fy = syF - sy0;
             const rowOff = dy * cv.w;
             for (let px = 0; px < imgW; px++) {
-                let dEdge = Math.min(Math.min(px, imgW - 1 - px), Math.min(py, imgH - 1 - py));
-                if (px < rad && py < rad) {
-                    const ux = rad - px, uy = rad - py;
+                const cx = px + 0.5, cy = py + 0.5;
+                let dEdge = Math.min(Math.min(cx, imgW - cx), Math.min(cy, imgH - cy));
+                if (cx < rad && cy < rad) {
+                    const ux = rad - cx, uy = rad - cy;
                     const dist = Math.sqrt(ux * ux + uy * uy);
-                    if (dist > rad) continue;
+                    if (dist >= rad) continue;
                     dEdge = Math.min(dEdge, rad - dist);
-                } else if (px >= imgW - rad && py < rad) {
-                    const ux = px - (imgW - rad - 1), uy = rad - py;
+                } else if (cx > imgW - rad && cy < rad) {
+                    const ux = cx - (imgW - rad), uy = rad - cy;
                     const dist = Math.sqrt(ux * ux + uy * uy);
-                    if (dist > rad) continue;
+                    if (dist >= rad) continue;
                     dEdge = Math.min(dEdge, rad - dist);
-                } else if (px < rad && py >= imgH - rad) {
-                    const ux = rad - px, uy = py - (imgH - rad - 1);
+                } else if (cx < rad && cy > imgH - rad) {
+                    const ux = rad - cx, uy = cy - (imgH - rad);
                     const dist = Math.sqrt(ux * ux + uy * uy);
-                    if (dist > rad) continue;
+                    if (dist >= rad) continue;
                     dEdge = Math.min(dEdge, rad - dist);
-                } else if (px >= imgW - rad && py >= imgH - rad) {
-                    const ux = px - (imgW - rad - 1), uy = py - (imgH - rad - 1);
+                } else if (cx > imgW - rad && cy > imgH - rad) {
+                    const ux = cx - (imgW - rad), uy = cy - (imgH - rad);
                     const dist = Math.sqrt(ux * ux + uy * uy);
-                    if (dist > rad) continue;
+                    if (dist >= rad) continue;
                     dEdge = Math.min(dEdge, rad - dist);
                 }
                 const dx = imgX + px;
@@ -8698,17 +8706,10 @@ class OverlayRenderer {
                 const w10 = fx * (1 - fy);
                 const w01 = (1 - fx) * fy;
                 const w11 = fx * fy;
-                let r = Math.round(rgba[o00] * w00 + rgba[o10] * w10 + rgba[o01] * w01 + rgba[o11] * w11);
-                let g = Math.round(rgba[o00 + 1] * w00 + rgba[o10 + 1] * w10 + rgba[o01 + 1] * w01 + rgba[o11 + 1] * w11);
-                let b = Math.round(rgba[o00 + 2] * w00 + rgba[o10 + 2] * w10 + rgba[o01 + 2] * w01 + rgba[o11 + 2] * w11);
-                let a = dEdge < 1.0 ? Math.round(252 * dEdge) : 252;
-                // Subtle 1px titanium-white inner highlight rim ([255,255,255,45] blended)
-                if (dEdge >= 0.5 && dEdge < 1.6) {
-                    const blend = 45 / 255;
-                    r = Math.round(r * (1 - blend) + 255 * blend);
-                    g = Math.round(g * (1 - blend) + 255 * blend);
-                    b = Math.round(b * (1 - blend) + 255 * blend);
-                }
+                const r = Math.round(rgba[o00] * w00 + rgba[o10] * w10 + rgba[o01] * w01 + rgba[o11] * w11);
+                const g = Math.round(rgba[o00 + 1] * w00 + rgba[o10 + 1] * w10 + rgba[o01 + 1] * w01 + rgba[o11 + 1] * w11);
+                const b = Math.round(rgba[o00 + 2] * w00 + rgba[o10 + 2] * w10 + rgba[o01 + 2] * w01 + rgba[o11 + 2] * w11);
+                const a = dEdge < 1.2 ? Math.round(255 * Math.max(0, Math.min(1, dEdge / 1.2))) : 255;
                 const doff = (rowOff + dx) * 4;
                 cv.d[doff] = r;
                 cv.d[doff + 1] = g;

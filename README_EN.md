@@ -20,7 +20,7 @@ All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENS
 
 ## Key Modifications Over Upstream Hyperionism v0.10.10
 
-1. **Expanded G06 FullView Map & 1:1 Pixel-Traced 8 px Closed Metallic Silver Bezel (`cluster-render 2.9.19`)**:
+1. **Expanded G06 FullView Map & C∞ Smooth 1:1 BMW Optical Light-Pipe Bezel (`cluster-render 2.9.20`)**:
    - 4-segment analytical BMW CAD contour (`mask_mode=4`, fitted to 12-point `CAL1` G06 calibration photos at `1.17 px` RMS) expanding map coverage cleanly over the OEM inner gauge ring and outer white bezel using an exact `13:12` isotropic host `(76, 26, 1768, 624)`.
    - Continuous 8 px brushed metallic silver ring rendered directly in GLSL with 3D specular ridge and perimeter sheen, seamlessly closed at top and bottom with zero extra RAM/IPC overhead and strict `GEAR_WIN` (`y >= 646`) zero-pixel clearance (`wy <= 645.7`).
    - Provides 4 selectable map display modes: **Expanded FullView + Metallic Bezel (default, `mask_mode=4`)**, **Classic FullView Map (`mask_mode=1`)**, **Center Small Map**, and **Pure Stock Map**.
@@ -33,13 +33,13 @@ All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENS
    - Centered `400×110` turn card with an attached `400×44` native-first lane sub-card (`2 px` gap), unified turn/lane arrows, whitespace-only centered ETA pill, and unified map typography.
    - Adaptive CarPlay Split-Screen (Dashboard) 2D/3D junction extraction (`cockpit-fullview 1.2.27`) with dynamic four-edge margin trimming for HUD and Right-BC display.
 4. **Upstream Component Reuse**:
-   - Only modified `cluster-render` (`2.9.19`) and `cockpit-fullview` (`1.2.27`) are bumped and built in CI.
+   - Only modified `cluster-render` (`2.9.20`) and `cockpit-fullview` (`1.2.27`) are bumped and built in CI.
    - `waze-on-cluster 2.9.19` and `robertn_waze_cluster 0.7.1` remain unchanged and reused from upstream `v0.10.10`.
 
 ## Releases & Versioning
 
 - Release tags follow `eric-vMAJOR.MINOR.PATCH-rREV` (starting at `r1` per upstream release).
-- MGU Store app versions encode as `MAJOR.MINOR.(PATCH*100+REV)` (`REV` 1–99). Current release: **`eric-v0.10.10-r4`** (MGU **`0.10.1004`**).
+- MGU Store app versions encode as `MAJOR.MINOR.(PATCH*100+REV)` (`REV` 1–99). Current release: **`eric-v0.10.10-r5`** (MGU **`0.10.1005`**).
 - Always install and verify while parked. See [Releases](https://github.com/ericxie777/idrive7-cockpit-plus/releases) for packages.
 
 Original author: Hyperionism (国境线). See [LICENSE](LICENSE) and [NOTICE](NOTICE).

@@ -3791,8 +3791,8 @@ function inBox(x, y, box) {
         // 1b. below_speed gear mode supports free X/Y nudging via independent gear_badge layer
         r.render(phevUsModel, { enabled: true, gearDisplay: 'below_speed', gearNudgeX: 50, gearNudgeY: -40 }, 1150);
         assert.strictEqual(r.layers.gear_badge.visible, true, 'below_speed nudged gear must render on standalone gear_badge layer');
-        assert.strictEqual(r.layers.gear_badge.rect.x, 510);
-        assert.strictEqual(r.layers.gear_badge.rect.y, 432);
+        assert.strictEqual(r.layers.gear_badge.rect.x, r.lastSummary.showClusterSpeed ? 494 : 510);
+        assert.strictEqual(r.layers.gear_badge.rect.y, r.lastSummary.showClusterSpeed ? (r.layers.speed.rect.y + r.layers.speed.rect.h + 8 - 40) : 432);
         assert.strictEqual(r.layers.gear_d.visible, false);
 
         // 2. Adaptive M-cluster anti-blackbox (mdriveActive=true): automatically protects GEAR_WIN even if gearDisplay=next_to_d!
@@ -8837,13 +8837,13 @@ function inBox(x, y, box) {
         assert.strictEqual(mg.visible, true, 'offline-changed GPU marquee must reveal once drained');
         rReal.close();
 
-        // 8. app.json must keep default 192 MB budget (no memoryKB override), brakeIndicator default 'off', and synced 0.10.1004 / 1.2.27 / 2.9.19 / 2.9.19 versions
+        // 8. app.json must keep default 192 MB budget (no memoryKB override), brakeIndicator default 'off', and synced 0.10.1005 / 1.2.27 / 2.9.19 / 2.9.20 versions
         const appSpec2 = JSON.parse(fs.readFileSync(path.join(APP_DIR, 'app.json'), 'utf8'));
         assert.strictEqual(appSpec2.memoryKB, undefined, 'app.json must NOT set memoryKB override');
-        assert.strictEqual(appSpec2.version, '0.10.1004', 'app.json version must be 0.10.1004');
+        assert.strictEqual(appSpec2.version, '0.10.1005', 'app.json version must be 0.10.1005');
         assert.strictEqual(appSpec2.requires['cockpit-fullview'], '1.2.27', 'app.json must require cockpit-fullview 1.2.27');
         assert.strictEqual(appSpec2.requires['waze-on-cluster'], '2.9.19', 'app.json must require waze-on-cluster 2.9.19');
-        assert.strictEqual(appSpec2.requires['cluster-render'], '2.9.19', 'app.json must require cluster-render 2.9.19');
+        assert.strictEqual(appSpec2.requires['cluster-render'], '2.9.20', 'app.json must require cluster-render 2.9.20');
         const brakeItem = appSpec2.settings.find((it) => it && it.key === 'brakeIndicator');
         assert.strictEqual(brakeItem && brakeItem.default, 'off', 'brakeIndicator default in app.json must be off');
         r.close();
