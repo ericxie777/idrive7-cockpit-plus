@@ -2,7 +2,7 @@
   "id": "id7_cockpit_plus",
   "title": "Cockpit+ (Eric)",
   "description": "Cockpit+ for BMW iDrive 7 (KOMBI4 + HUD): calibrated KOMBI4 bezel SDF FullView with 340/7 halo & custom fade width, symmetric Center Small Map (0x203), Pure Stock 0x100+0x200 mode, smooth BC card cycling, camera-clearance turn card & ETA pill, and bold HUD navigation",
-  "version": "0.10.601",
+  "version": "0.10.1001",
   "autostart": true,
   "license": "GPL-3.0-only",
   "vendor": "idrive7-cockpit-plus",
@@ -183,8 +183,8 @@
   "iconGlyph": "id7_cockpit_plus",
   "mguHmi": ["ID7"],
   "requires": {
-    "cluster-render": "2.9.16",
-    "waze-on-cluster": "2.9.15",
+    "cluster-render": "2.9.17",
+    "waze-on-cluster": "2.9.19",
     "cockpit-fullview": "1.2.27"
   },
   "signals": {
@@ -628,6 +628,7 @@
         "widgetTrip",
         "tripArcTheme",
         "widgetTpms",
+        "bcDefaultPage",
         "cidJunctionCluster",
         "belowSpeedLine1",
         "belowSpeedLine2",
@@ -648,6 +649,8 @@
       "repoLink": false,
       "settings": [
         "mapHostMode",
+        "mClusterMode",
+        "mClusterSportPolicy",
         "clusterPauseInSport",
         "callsHudOnly",
         "nativeMapZoom",
@@ -722,6 +725,11 @@
       "repoLink": false,
       "settings": [
         "hudNavMode",
+        "hudMapMode",
+        "hudMapSize",
+        "hudMapZoom",
+        "hudMapPureFilter",
+        "hudMapNavOverlay",
         "hudLayoutProfile",
         "hudPauseInSport",
         "hudShowRoad",
@@ -1005,23 +1013,47 @@
       "default": true
     },
     {
+      "key": "bcDefaultPage",
+      "label": "Right widget startup page",
+      "type": "choice",
+      "default": "last",
+      "options": [
+        [
+          "last",
+          "Remember last page"
+        ],
+        [
+          "media",
+          "Media"
+        ],
+        [
+          "trip",
+          "Trip & Efficiency"
+        ],
+        [
+          "tpms",
+          "Vehicle health & tires"
+        ]
+      ]
+    },
+    {
       "key": "hudNavMode",
-      "label": "HUD navigation style",
+      "label": "HUD display mode",
       "type": "choice",
       "default": "own_nav_minimap",
       "reset": 2,
       "options": [
         [
           "own_nav_minimap",
-          "Cockpit+ navigation"
+          "Cockpit+ Enhanced (default)"
         ],
         [
-          "oem_nav_vision",
-          "BMW with overlays (advanced)"
+          "map_projection",
+          "Live map on HUD"
         ],
         [
           "yield_route",
-          "BMW original navigation"
+          "BMW original only"
         ]
       ]
     },
@@ -1046,6 +1078,92 @@
       "label": "Auto-pause HUD in Sport mode",
       "type": "bool",
       "default": false
+    },
+    {
+      "key": "hudMapMode",
+      "label": "Map display timing",
+      "type": "choice",
+      "default": "always",
+      "options": [
+        [
+          "always",
+          "Always on (Cruise + Nav)"
+        ],
+        [
+          "nav_only",
+          "Navigation only"
+        ]
+      ]
+    },
+    {
+      "key": "hudMapSize",
+      "label": "HUD map size",
+      "type": "choice",
+      "default": "standard",
+      "options": [
+        [
+          "standard",
+          "Standard 288x288 (Recommended)"
+        ],
+        [
+          "compact",
+          "Compact 240x240"
+        ]
+      ]
+    },
+    {
+      "key": "hudMapZoom",
+      "label": "HUD map zoom",
+      "type": "choice",
+      "default": "133",
+      "options": [
+        [
+          "100",
+          "1.0x (Wide)"
+        ],
+        [
+          "120",
+          "1.2x"
+        ],
+        [
+          "133",
+          "1.33x (Recommended)"
+        ],
+        [
+          "140",
+          "1.4x"
+        ],
+        [
+          "150",
+          "1.5x (Close)"
+        ]
+      ]
+    },
+    {
+      "key": "hudMapNavOverlay",
+      "label": "Top turn & ETA bar",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "hudMapPureFilter",
+      "label": "HUD background filter",
+      "type": "choice",
+      "default": "auto",
+      "options": [
+        [
+          "auto",
+          "Smart (Day Soft / Night Pure)"
+        ],
+        [
+          "pure",
+          "Full Pure (All-Day Black BG)"
+        ],
+        [
+          "off",
+          "Off (WOC Default)"
+        ]
+      ]
     },
     {
       "key": "hudShowRoad",
@@ -1239,6 +1357,10 @@
           "Oil + Coolant temp"
         ],
         [
+          "odometer",
+          "Total odometer"
+        ],
+        [
           "off",
           "Off"
         ]
@@ -1284,6 +1406,10 @@
           "Oil + Coolant temp"
         ],
         [
+          "odometer",
+          "Total odometer"
+        ],
+        [
           "off",
           "Off"
         ]
@@ -1323,6 +1449,10 @@
         [
           "gear",
           "Current gear (D1-D8)"
+        ],
+        [
+          "odometer",
+          "Total odometer"
         ],
         [
           "off",
@@ -1415,6 +1545,10 @@
           "Efficiency / Charging kW"
         ],
         [
+          "odometer",
+          "Total odometer"
+        ],
+        [
           "off",
           "Off"
         ]
@@ -1430,6 +1564,10 @@
         [
           "power",
           "Power / RPM & Boost"
+        ],
+        [
+          "odometer",
+          "Total odometer"
         ],
         [
           "off",
@@ -1787,6 +1925,38 @@
         8,
         12
       ]
+    },
+    {
+      "key": "mClusterMode",
+      "label": "M cluster adaptation (anti-black-box)",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "key": "mClusterSportPolicy",
+      "label": "M cluster Sport / bracket policy",
+      "type": "choice",
+      "default": "bracket_sport",
+      "options": [
+        [
+          "bracket_sport",
+          "Bracket adapt (Sport/M)"
+        ],
+        [
+          "bracket_comfort_plus",
+          "Bracket adapt (+Comfort+)"
+        ],
+        [
+          "yield_panel",
+          "Yield panel in Sport/M"
+        ]
+      ]
+    },
+    {
+      "key": "mClusterYieldSM",
+      "label": "M cluster: also yield in S/M gear",
+      "type": "bool",
+      "default": false
     },
     {
       "key": "clusterPauseInSport",

@@ -26,9 +26,11 @@
 
 ## 当前进度与授权范围
 
-- 已按 Eric 指示作废此前未提交的临时改动，回退至 `eric`（`e35b1e2`）基线。
-- 已在本地代码完成：
-  1. 移除 M Logo 功能与所有卡片背景的 `iOS27 Glass`（恢复 Hyperionism 原版 5 种背景选项与默认值）；
-  2. 基于 2022 BMW X6 G06 实车 `CAL1` 照片（12 点 RMS `1.79 px`）实现无羽化贴齐白框内缘的 `mask_mode=4` 轮廓（1.5 px 欧氏抗锯齿、移除羽化设置、`13:12` 等比 Host `(76, 26, 1768, 624)`、`host_mask_bezel=1` 能力协商与 shader 编译失败 fail-closed 拒接托管）；
-  3. 仅对实际修改的 `cluster-render` 独立升版至 `2.9.13` 并配置发布流单编，未修改的 `waze-on-cluster`（`2.9.15`）、`robertn_waze_cluster`（`0.7.1`）与 `cockpit-fullview`（`1.2.26`）保持原版本复用。
-- 当前经 Eric 确认升版为 `eric-v0.10.6-r5`（MGU Store `0.10.605`、`cluster-render` `2.9.13`，其余组件复用不变），准备提交、推送、打标签并触发发布工作流。
+- 已完成上游 `Hyperionism/idrive7-cockpit-plus` **`v0.10.10`**（`6ed8346`）合并至本地 `eric` 分支（暂未提交/推送），并完整保留 Eric 全部定制：
+  1. G06 实车标定 `mask_mode=4` 扩展全屏地图 + 8 px 闭合拉丝银金属光泽 CAD 外框（`cluster-render` `2.9.17`），4 选项地图托管模式（扩展全屏+银色外框 / 经典全屏 / 中央小地图 / 原厂仪表）；
+  2. 极简圆形数字车速卡（`160 / 180 / 200 px` 三档，移除字体风格选项与旧方形车速卡片）；
+  3. 透明无边框纯黑卡片背景（无描边、无顶部白雾高光、无外投影）、导航主卡与 2 px 附着式原生车道副卡、统一字体与 ICE 进度条；
+  4. CarPlay 分屏（Dashboard）自适应 2D/3D 实景路口图识别与提取（`cockpit-fullview` `1.2.27`）；
+  5. 上游 `v0.10.10` 全部新能力（右侧 BC 栏 GPU 卸载与持久记忆、HUD 实时地图投影 v2、M 仪表三档适配、`cluster-render` Dcsm2 会话匹配、BEV 六单位与媒体封面稳定性修复）；
+  6. 仅编译修改过的 `cluster-render`（`2.9.17`）与 `cockpit-fullview`（`1.2.27`），直接复用上游 `v0.10.10` 未修改的 `waze-on-cluster`（`2.9.19`）与 `robertn_waze_cluster`（`0.7.1`）。
+- 目标版本：**`eric-v0.10.10-r1`**（MGU Store `0.10.1001`），全部本地回归测试已通过，等待 Eric 确认后再执行提交、推送、打标签与触发发布工作流。

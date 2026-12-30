@@ -1,6 +1,6 @@
 # Eric Cockpit+ · 个性化分支
 
-本项目是基于 [Hyperionism / idrive7-cockpit-plus](https://github.com/Hyperionism/idrive7-cockpit-plus)（上游基线 `v0.10.6`）的个人定制分支，由 [ericxie777](https://github.com/ericxie777) 面向 **2022 BMW X6 G06 30i（iDrive 7 · MGU + KOMBI4）** 持续维护。
+本项目是基于 [Hyperionism / idrive7-cockpit-plus](https://github.com/Hyperionism/idrive7-cockpit-plus)（上游基线 `v0.10.10`）的个人定制分支，由 [ericxie777](https://github.com/ericxie777) 面向 **2022 BMW X6 G06 30i（iDrive 7 · MGU + KOMBI4）** 持续维护。
 
 项目完整保留原作者 **Hyperionism（国境线）** 署名、[LICENSE](LICENSE)（GPL-3.0-only）与 [NOTICE](NOTICE) 声明，并优先复用未修改的上游核心组件包，仅对实际改动的组件独立构建与管理版本。
 
@@ -20,7 +20,7 @@
 
 ## 相对 Hyperionism 原版的主要修改
 
-### 1. G06 满屏地图投影与 8 px 闭合银色金属外框（`cluster-render 2.9.16`）
+### 1. G06 满屏地图投影与 8 px 闭合银色金属外框（`cluster-render 2.9.17`）
 - **4 段解析 BMW CAD 轮廓（`mask_mode=4`）**：基于 2022 X6 G06 实车 `CAL1` 12 点单应性标定（拟合 RMS 仅 `1.17 px`），将全屏地图投影范围从原厂橙色内圈扩展至完整覆盖原厂白色外框；采用精确 `13:12` 等比宿主矩形 `(76, 26, 1768, 624)`，零拉伸、无需改动 `waze-on-cluster`。
 - **8 px 闭合拉丝银色金属外框**：直接在 GPU GLSL 着色器中绘制一整圈无缺口、顶部与底部完全闭合的 8 px 银色金属光泽外框（3D 高光脊 + 环周光泽），零额外内存占用，与地图边缘像素级咬合，自动位于所有 UI 卡片下方；底边严格封顶 `y <= 645.7`，确保 `GEAR_WIN`（`y >= 646`）零像素侵入。
 - **4 种地图显示模式可选**：默认启用「扩充全屏地图 + 银色金属外框（`mask_mode=4`）」，同时保留「原版全屏地图（保留原厂内圈 `mask_mode=1`）」、「中央小地图」与「原厂地图」共 4 档自由切换。
@@ -38,26 +38,36 @@
 - **统一视觉细节**：统一转向与车道箭头几何风格、统一全屏卡片与底部车辆/多媒体信息字体，ETA 胶囊采用纯空格分隔居中显示；右侧媒体/行程/胎压模块保持无底板。
 
 ### 4. 未修改上游组件原版复用
-- `waze-on-cluster`：`2.9.15`（复用 Hyperionism 官方已校验原包）
+- `waze-on-cluster`：`2.9.19`（复用 Hyperionism `v0.10.10` 官方已校验原包，含 HUD 实时地图投屏 v2 与视觉纯净滤波 v5.1）
 - `robertn_waze_cluster`：`0.7.1`（复用 Hyperionism 官方已校验原包）
-- 仅对本次修改的 `cluster-render`（`2.9.16`）与 `cockpit-fullview`（`1.2.27`）独立升版并在 CI 构建。
+- 仅对本次修改的 `cluster-render`（`2.9.17`）与 `cockpit-fullview`（`1.2.27`）独立升版并在 CI 构建。
 
 ## 安装与更新
 
 - 适用于 BMW iDrive 7（MGU + KOMBI4），主要测试车型为 2022 BMW X6 G06 30i。
 - MGU Store 软件源：`ericxie777/idrive7-cockpit-plus`。
-- 请在**停车状态**下通过 MGU Store 安装或更新 `id7_cockpit_plus` 及配套组件（`cluster-render 2.9.16`、`cockpit-fullview 1.2.27`、`waze-on-cluster 2.9.15`），并在停车状态下核对仪表关键显示、告警灯与原厂让位功能；若出现异常，立即恢复原正常版本。
+- 请在**停车状态**下通过 MGU Store 安装或更新 `id7_cockpit_plus` 及配套组件（`cluster-render 2.9.17`、`cockpit-fullview 1.2.27`、`waze-on-cluster 2.9.19`），并在停车状态下核对仪表关键显示、告警灯与原厂让位功能；若出现异常，立即恢复原正常版本。
 - 首次安装配置指南请参考原项目：[Hyperionism / idrive7-cockpit-plus](https://github.com/Hyperionism/idrive7-cockpit-plus#安装与首次配置)。
 
 ## 版本命名规则
 
 - GitHub 发布标签固定为 `eric-v主.次.补丁-r修订号`（每个上游版本从 `r1` 起算）。
-- MGU Store 应用版本号编码为 `主.次.(补丁×100+修订号)`（修订号 `1–99`）。例如 `eric-v0.10.6-r1` 对应 MGU 版本 `0.10.601`。
+- MGU Store 应用版本号编码为 `主.次.(补丁×100+修订号)`（修订号 `1–99`）。例如 `eric-v0.10.10-r1` 对应 MGU 版本 `0.10.1001`。
 - 配套组件独立管理版本号，未修改时不随主应用递增。
 
 ## 发布记录
 
 <!-- eric-release-log:start -->
+### eric-v0.10.10-r1 · 2026-12-30
+
+升级至 Hyperionism `v0.10.10` 上游基线（整合右侧 BC 极速切页与 GPU 卸载、HUD 实时地图投屏 v2 与视觉纯净滤波 v5.1、内置 M 仪表适配及 `cluster-render` Dcsm2 稳定性修复）；MGU Store 应用版本 `0.10.1001`；`cluster-render 2.9.17` 与 `cockpit-fullview 1.2.27`；`waze-on-cluster 2.9.19` 与 `robertn_waze_cluster 0.7.1`（复用上游原包）。
+
+- 完整保留 G06 4 段解析 BMW CAD 轮廓（`mask_mode=4`，RMS `1.17 px`）与 GPU 原生 8 px 闭合银色金属光泽外框（顶部与底部无缝闭合、`13:12` 等比宿主、`GEAR_WIN` 零侵入、`host_mask_bezel=1` fail-closed 保护）及 4 档地图显示模式。
+- 完整保留 CarPlay 分屏（Dashboard）2D/3D 实景路口图四边动态自适应裁边识别（`cockpit-fullview 1.2.27`）。
+- 完整保留极简圆形数字车速卡（`160 / 180 / 200 px`）、清透无描边纯黑半透明卡片底板、居中 `400×110` 导航主卡与 `2 px` 附着式 `400×44` 原生优先车道副卡。
+
+[发行包与说明](https://github.com/ericxie777/idrive7-cockpit-plus/releases/tag/eric-v0.10.10-r1)
+
 ### eric-v0.10.6-r1 · 2026-12-30
 
 基于 Hyperionism `v0.10.6` 的首版正式个人定制发布；MGU Store 应用版本 `0.10.601`；`cluster-render 2.9.16` 与 `cockpit-fullview 1.2.27`；`waze-on-cluster 2.9.15` 与 `robertn_waze_cluster 0.7.1`（复用上游原包）。
