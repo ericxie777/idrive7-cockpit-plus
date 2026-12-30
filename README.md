@@ -14,6 +14,8 @@
 
 ![极简圆形数字车速卡：160 / 180 / 200 px 尺寸与背景深浅对比](docs/images/eric/circle-speed-sizes.png)
 
+![导航主卡与 2 px 附着式车道副卡（白天 / 夜间清透无描边效果）](docs/images/eric/nav-lane-cards.png)
+
 *以上为使用项目实际渲染代码与模拟地图/导航数据生成的软件预览，并非实车照片。*
 
 ## 相对 Hyperionism 原版的主要修改

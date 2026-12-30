@@ -14,6 +14,8 @@ All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENS
 
 ![Minimal circular digital speed card: 160 / 180 / 200 px sizes and plate opacities](docs/images/eric/circle-speed-sizes.png)
 
+![Navigation main card with 2 px attached lane sub-card (day / night clear borderless plates)](docs/images/eric/nav-lane-cards.png)
+
 *Software-rendered previews generated directly by the project's rendering code with simulated map and guidance data; not in-car photographs.*
 
 ## Key Modifications Over Upstream Hyperionism v0.10.6
