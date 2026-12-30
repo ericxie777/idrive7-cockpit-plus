@@ -1809,7 +1809,11 @@
       "options": [
         [
           "fullview_dials",
-          "FullView Map (alpha cutout, default)"
+          "Expanded FullView + Metallic Bezel (default)"
+        ],
+        [
+          "fullview_classic",
+          "Classic FullView Map (OEM inner ring)"
         ],
         [
           "center_panel",

@@ -11,6 +11,7 @@ All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENS
 1. **Expanded G06 FullView Map & GPU-Rendered 8 px Closed Metallic Silver Bezel (`cluster-render 2.9.16`)**:
    - 4-segment analytical BMW CAD contour (`mask_mode=4`, fitted to 12-point `CAL1` G06 calibration photos at `1.17 px` RMS) expanding map coverage cleanly over the OEM inner gauge ring and outer white bezel using an exact `13:12` isotropic host `(76, 26, 1768, 624)`.
    - Continuous 8 px brushed metallic silver ring rendered directly in GLSL with 3D specular ridge and perimeter sheen, seamlessly closed at top and bottom with zero extra RAM/IPC overhead and strict `GEAR_WIN` (`y >= 646`) zero-pixel clearance (`wy <= 645.7`).
+   - Provides 4 selectable map display modes: **Expanded FullView + Metallic Bezel (default, `mask_mode=4`)**, **Classic FullView Map (`mask_mode=1`)**, **Center Small Map**, and **Pure Stock Map**.
    - Adds `host_mask_bezel=1` capability negotiation and fail-closed refusal falling back to `native` if mask shaders are unavailable; removes legacy map feather menu controls.
 2. **Minimal Circular Digital Speed Card**:
    - Replaces the legacy rectangular speed box with a clean circular speed card showing only enlarged speed digits and unit (`km/h`), selectable in **`160 px (Small)` / `180 px (Standard, default)` / `200 px (Large)`**.

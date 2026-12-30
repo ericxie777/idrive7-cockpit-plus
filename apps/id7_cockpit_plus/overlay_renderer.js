@@ -1203,11 +1203,23 @@ class OverlayRenderer {
         return { w: 1088, h: 480 };
     }
 
-    _fullviewHostRect() {
-        // Calibrated G06 white-bezel inner contour spans x=95..1825, y=30..643.
+    _fullviewHostRect(classic) {
+        const ms = this._parseMapTargetSize();
+        if (classic) {
+            const dstX = 144;
+            const dstY = 76;
+            const dstW = 1632;
+            const dstH = 540;
+            const srcY = Math.max(0, Math.min(ms.h - 32, Math.round((ms.h * 84) / 720) & ~1));
+            const srcH = Math.max(32, Math.min(ms.h - srcY, Math.round((ms.h * 540) / 720) & ~1));
+            return {
+                target: 'map', x: dstX, y: dstY, w: dstW, h: dstH,
+                src_x: 0, src_y: srcY, src_w: ms.w, src_h: srcH, shown: 1,
+            };
+        }
+        // Calibrated G06 white-bezel contour with 8px GPU metallic silver bezel.
         // Host into (76, 26, 1768, 624) with exact 13:12 isotropic crop (1632x576 of 1632x720,
         // or 1088x384 at y=36 of 1088x480) for 0% aspect distortion and 4x4-aligned block dimensions.
-        const ms = this._parseMapTargetSize();
         const dstX = 76;
         const dstY = 26;
         const dstW = 1768;
@@ -1258,28 +1270,33 @@ class OverlayRenderer {
         const now = typeof nowMs === 'number' ? nowMs : Date.now();
         const cleanMode = (mode === 'native' || mode === 'off')
             ? 'native'
-            : ((mode === 'center_panel' || mode === 'center') ? 'center_panel' : 'fullview_dials');
+            : ((mode === 'center_panel' || mode === 'center')
+                ? 'center_panel'
+                : (mode === 'fullview_classic' ? 'fullview_classic' : 'fullview_dials'));
         this.userMapMode = cleanMode;
+        const isClassic = cleanMode === 'fullview_classic';
         // ClusterRender replays queued hosts before emitting ready. A host
         // queued before hello would cover the dials without a shader mask.
-        // Require explicit host_mask_bezel capability for the calibrated G06 hard-edge contour.
-        const canShaderHost = Boolean(panelAllowed) &&
-            (!this.cr || (this.ready && this.crHostLayers && this.crHostMask && this.crHostMaskBezel));
+        const canBaseMask = Boolean(panelAllowed) && (!this.cr || (this.ready && this.crHostLayers && this.crHostMask));
+        const canBezelMask = canBaseMask && (!this.cr || this.crHostMaskBezel);
         let effectiveMode = 'native';
         let maskModeNum = 0;
-        if (canShaderHost && cleanMode === 'fullview_dials') {
+        if (cleanMode === 'fullview_dials' && canBezelMask) {
             effectiveMode = 'fullview_dials';
-            maskModeNum = (!this.cr || this.crHostMaskBezel) ? 4 : 0;
+            maskModeNum = 4;
+        } else if (isClassic && canBaseMask) {
+            effectiveMode = 'fullview_dials';
+            maskModeNum = 1;
         }
         this.hostModeActive = effectiveMode;
 
         const wantsHost = effectiveMode !== 'native';
-        const featherPx = 0;
-        this.mapFeatherPx = 0;
-        this.bezelMaskMode = maskModeNum === 4 ? 'g06_bezel' : 'off';
+        const featherPx = maskModeNum === 1 ? 52 : 0;
+        this.mapFeatherPx = featherPx;
+        this.bezelMaskMode = maskModeNum === 4 ? 'g06_bezel' : (maskModeNum === 1 ? 'oem_feathered' : 'off');
         if (!this.cr) return;
 
-        const key = effectiveMode + '|' + maskModeNum + '|' + (this.crHostMaskBezel ? '1' : '0');
+        const key = effectiveMode + '|' + maskModeNum + '|' + featherPx + '|' + (this.crHostMaskBezel ? '1' : '0');
         let needReconcile = false;
         if (wantsHost && !sleeping) {
             if (this.ready && this.wazeShowing && !this.isMapHostedLive()) {
@@ -1298,9 +1315,10 @@ class OverlayRenderer {
 
         if (wantsHost) {
             if (typeof this.cr.host === 'function') {
+                const baseRect = this._fullviewHostRect(maskModeNum === 1);
                 const hostOpts = maskModeNum > 0
-                    ? Object.assign(this._fullviewHostRect(), { mask_mode: maskModeNum, mask_feather: featherPx })
-                    : this._fullviewHostRect();
+                    ? Object.assign(baseRect, { mask_mode: maskModeNum, mask_feather: featherPx })
+                    : baseRect;
                 this.cr.host('panel', hostOpts);
                 if (needReconcile) this._lastHostRetryAt = now;
             }
@@ -1948,7 +1966,8 @@ class OverlayRenderer {
             panelAllowed = canPanel && !nativePanelReleased && !phoneCallYield;
             showMapOverlay = !canPanel && s.fallbackMapBar !== false && wazeOn && !phoneCallYield;
         }
-        const wantHostMode = (panelAllowed && !isOuterOnlyMode) ? rawMapMode : 'native';
+        const hostModeChoice = s.mapHostMode === 'fullview_classic' ? 'fullview_classic' : rawMapMode;
+        const wantHostMode = (panelAllowed && !isOuterOnlyMode) ? hostModeChoice : 'native';
         const sleeping = Boolean(t.carLocked || t.huPowerOff);
         this._syncMapHost(wantHostMode, 'none', false, panelAllowed && !isOuterOnlyMode, 0, now, sleeping);
         this._syncNativeMapZoom(s.nativeMapZoom);
