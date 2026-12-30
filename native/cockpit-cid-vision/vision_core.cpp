@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <tuple>
 
 namespace cockpit_vision {
 
@@ -1110,6 +1111,95 @@ bool findAdaptiveJunctionInCard(const uint8_t *frame, uint32_t fw, uint32_t fh, 
     return tryExtractJunctionRect(frame, fw, fh, fmt, cand, card.side == 2, false, out, boxOut);
 }
 
+bool findAdaptiveJunctionInDashboardCard(const uint8_t *frame, uint32_t fw, uint32_t fh, PixelFormat fmt,
+                                         const CardBox &card, ImageRgba *out, RoiPct *boxOut) {
+    if (!frame || !card.valid || !card.dashboard || fw < 320 || fh < 180) return false;
+    const int cardW = card.x1 - card.x0;
+    const int cardH = card.y1 - card.y0;
+    if (cardW < (int)(fw * 0.20f) || cardH < (int)(fh * 0.30f)) return false;
+
+    // 1. Sample Dashboard card lower-body background color AND top header background color
+    //    (handles two-tone light/dark CarPlay Dashboard cards where header bar is brighter than body margins).
+    auto sampleMed = [&](int ry0, int ry1) -> std::tuple<uint8_t, uint8_t, uint8_t> {
+        std::vector<int> rs, gs, bs;
+        for (int y = ry0; y < ry1; y += 4) {
+            for (int dx = 6; dx <= 20; dx += 4) {
+                for (int x : {card.x0 + dx, card.x1 - dx}) {
+                    if (x < 0 || x >= (int)fw || y < 0 || y >= (int)fh) continue;
+                    uint8_t r, g, b;
+                    readRgb(frame, fw, fmt, x, y, r, g, b);
+                    rs.push_back(r); gs.push_back(g); bs.push_back(b);
+                }
+            }
+        }
+        if (rs.size() < 8) return std::make_tuple((uint8_t)0, (uint8_t)0, (uint8_t)0);
+        std::sort(rs.begin(), rs.end());
+        std::sort(gs.begin(), gs.end());
+        std::sort(bs.begin(), bs.end());
+        return std::make_tuple((uint8_t)rs[rs.size() / 2], (uint8_t)gs[gs.size() / 2], (uint8_t)bs[bs.size() / 2]);
+    };
+    uint8_t bgR = 0, bgG = 0, bgB = 0;
+    std::tie(bgR, bgG, bgB) = sampleMed(std::max(0, card.y0 + (int)(cardH * 0.28f)),
+                                        std::min((int)fh - 1, card.y1 - (int)(cardH * 0.14f)));
+    uint8_t hdrR = 0, hdrG = 0, hdrB = 0;
+    std::tie(hdrR, hdrG, hdrB) = sampleMed(std::max(0, card.y0 + 4),
+                                           std::min((int)fh - 1, card.y0 + std::max(14, (int)(cardH * 0.14f))));
+    auto isCardBg = [&](uint8_t r, uint8_t g, uint8_t b) -> bool {
+        if (isJunctionDiagramColor(r, g, b)) return false;
+        return colorDistL1(r, g, b, bgR, bgG, bgB) <= 44 ||
+               colorDistL1(r, g, b, hdrR, hdrG, hdrB) <= 44;
+    };
+
+    // 2. Scan lower body of Dashboard card for the longest contiguous non-background vertical band
+    //    (dynamically adapts to 1-line or 2-line maneuver headers and varying junction sizes).
+    const int scanY0 = std::max(card.y0 + (int)(cardH * 0.16f), 0);
+    const int scanY1 = std::min(card.y1 - 2, (int)fh - 2);
+    const int scanX0 = std::max(card.x0 + 4, 0);
+    const int scanX1 = std::min(card.x1 - 4, (int)fw - 1);
+    if (scanY1 - scanY0 < (int)(fh * 0.20f) || scanX1 - scanX0 < (int)(fw * 0.14f)) return false;
+
+    int bestY0 = -1, bestY1 = -1, curY0 = -1, lastActive = -1;
+    for (int y = scanY0; y < scanY1; y++) {
+        int nonBg = 0, tot = 0;
+        for (int x = scanX0; x < scanX1; x += 4) {
+            uint8_t r, g, b;
+            readRgb(frame, fw, fmt, x, y, r, g, b);
+            if (!isCardBg(r, g, b)) nonBg++;
+            tot++;
+        }
+        const bool active = (tot > 0) && ((float)nonBg / (float)tot >= 0.34f);
+        if (active) {
+            if (curY0 < 0) curY0 = y;
+            lastActive = y;
+        } else if (curY0 >= 0 && (y - lastActive) > 6) {
+            if (lastActive - curY0 > bestY1 - bestY0) { bestY0 = curY0; bestY1 = lastActive; }
+            curY0 = -1;
+        }
+    }
+    if (curY0 >= 0 && (lastActive - curY0 > bestY1 - bestY0)) { bestY0 = curY0; bestY1 = lastActive; }
+    if (bestY0 < 0 || (bestY1 - bestY0) < (int)(fh * 0.20f)) return false;
+
+    // 3. Dynamically trim left and right uniform card margins so ONLY the embedded 2D/3D graphic is extracted.
+    int jx0 = scanX0, jx1 = scanX1;
+    auto colIsContent = [&](int x) -> bool {
+        int hits = 0, tot = 0;
+        for (int y = bestY0 + 6; y < bestY1 - 6; y += 5) {
+            uint8_t r, g, b;
+            readRgb(frame, fw, fmt, x, y, r, g, b);
+            if (!isCardBg(r, g, b)) hits++;
+            tot++;
+        }
+        return tot > 0 && ((float)hits / (float)tot >= 0.35f);
+    };
+    const int minW = std::max(64, (int)(fw * 0.14f));
+    while (jx0 < jx1 - minW && !colIsContent(jx0)) jx0 += 2;
+    while (jx1 > jx0 + minW && !colIsContent(jx1 - 1)) jx1 -= 2;
+    if ((jx1 - jx0) < minW) return false;
+
+    RectPx cand{jx0, bestY0, jx1, bestY1 + 1};
+    return tryExtractJunctionRect(frame, fw, fh, fmt, cand, card.side == 2, false, out, boxOut);
+}
+
 bool checkHeaderRoiWithBg(const uint8_t *frame, uint32_t fw, uint32_t fh, PixelFormat fmt,
                           const RoiPct &roi, uint8_t *medROut, uint8_t *medGOut, uint8_t *medBOut,
                           bool *isDarkOut) {
@@ -2174,7 +2264,15 @@ bool extractJunction3d(const uint8_t *frame, uint32_t fw, uint32_t fh, PixelForm
     const bool rhd = (side == 2);
     auto adj = [&](const RoiPct &r) -> RoiPct { return rhd ? mirrorRoiX(r) : r; };
 
-    if (card && card->dashboard) return false;
+    if (card && card->dashboard) {
+        if (findAdaptiveJunctionInDashboardCard(frame, fw, fh, fmt, *card, &out->img, &out->box)) {
+            out->active = true;
+            out->roiName = rhd ? "junctionDashboard_rhd" : "junctionDashboard";
+            out->aspect = out->box.w * fw / std::max(1.f, out->box.h * fh);
+            return true;
+        }
+        return false;
+    }
     auto accept = [&]() {
         const auto &b = out->box;
         out->aspect = b.w*fw/std::max(1.f,b.h*fh);

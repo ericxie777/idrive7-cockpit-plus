@@ -185,7 +185,7 @@
   "requires": {
     "cluster-render": "2.9.16",
     "waze-on-cluster": "2.9.15",
-    "cockpit-fullview": "1.2.26"
+    "cockpit-fullview": "1.2.27"
   },
   "signals": {
     "de.bmw.infotainment.controlelements.FrontCCU": {

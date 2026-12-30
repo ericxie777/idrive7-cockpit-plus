@@ -32,19 +32,19 @@
 ### 3. 清透无描边卡片背景与导航/车道排版优化
 - **清透纯黑半透明背景**：移除所有原版卡片背景（`glass_light` / `glass_frost` / `glass` / `outline_only`）的外描边、顶部白雾渐层（`sheenPeak`）与多层外阴影，在白天与夜间地图上均保持干净通透。
 - **导航主卡与附着式车道副卡**：居中 `400×110` 导航主卡；有有效车道数据时在其下方以 **`2 px` 间距**出现同宽 `400×44` 车道副卡，优先使用原生协议车道重绘，高德视觉识别作为回退路径。
+- **CarPlay 分屏（Dashboard）2D/3D 实景路口图自适应识别（`cockpit-fullview 1.2.27`）**：解除原版对 CarPlay 分屏模式实景路口图的硬编码禁用，在高德分屏卡片下半区采用双底色采样与四边动态自适应裁边，精准提取内嵌的 2D/3D 实景路口图送显至 HUD 与仪表右侧 BC 栏（自动适应不同尺寸与白天/夜间卡片）。
 - **统一视觉细节**：统一转向与车道箭头几何风格、统一全屏卡片与底部车辆/多媒体信息字体，ETA 胶囊采用纯空格分隔居中显示；右侧媒体/行程/胎压模块保持无底板。
 
 ### 4. 未修改上游组件原版复用
 - `waze-on-cluster`：`2.9.15`（复用 Hyperionism 官方已校验原包）
 - `robertn_waze_cluster`：`0.7.1`（复用 Hyperionism 官方已校验原包）
-- `cockpit-fullview`（FullView Companion）：`1.2.26`（保持不变）
-- 仅对本次修改的 `cluster-render` 独立升版至 `2.9.16` 并在 CI 单编。
+- 仅对本次修改的 `cluster-render`（`2.9.16`）与 `cockpit-fullview`（`1.2.27`）独立升版并在 CI 构建。
 
 ## 安装与更新
 
 - 适用于 BMW iDrive 7（MGU + KOMBI4），主要测试车型为 2022 BMW X6 G06 30i。
 - MGU Store 软件源：`ericxie777/idrive7-cockpit-plus`。
-- 请在**停车状态**下通过 MGU Store 安装或更新 `id7_cockpit_plus` 及配套组件（`cluster-render 2.9.16`、`waze-on-cluster 2.9.15`、`cockpit-fullview 1.2.26`），并在停车状态下核对仪表关键显示、告警灯与原厂让位功能；若出现异常，立即恢复原正常版本。
+- 请在**停车状态**下通过 MGU Store 安装或更新 `id7_cockpit_plus` 及配套组件（`cluster-render 2.9.16`、`cockpit-fullview 1.2.27`、`waze-on-cluster 2.9.15`），并在停车状态下核对仪表关键显示、告警灯与原厂让位功能；若出现异常，立即恢复原正常版本。
 - 首次安装配置指南请参考原项目：[Hyperionism / idrive7-cockpit-plus](https://github.com/Hyperionism/idrive7-cockpit-plus#安装与首次配置)。
 
 ## 版本命名规则
@@ -58,9 +58,10 @@
 <!-- eric-release-log:start -->
 ### eric-v0.10.6-r1 · 2026-12-30
 
-基于 Hyperionism `v0.10.6` 的首版正式个人定制发布；MGU Store 应用版本 `0.10.601`；`cluster-render 2.9.16`（单编）；`waze-on-cluster 2.9.15`、`robertn_waze_cluster 0.7.1` 与 `FullView Companion 1.2.26`（复用上游原包）。
+基于 Hyperionism `v0.10.6` 的首版正式个人定制发布；MGU Store 应用版本 `0.10.601`；`cluster-render 2.9.16` 与 `cockpit-fullview 1.2.27`；`waze-on-cluster 2.9.15` 与 `robertn_waze_cluster 0.7.1`（复用上游原包）。
 
-- 新增基于 G06 实车标定的 4 段解析 BMW CAD 轮廓（`mask_mode=4`，RMS `1.17 px`）与 GPU 原生 8 px 闭合银色金属光泽外框（顶部与底部无缝闭合、`13:12` 等比宿主、严守 `GEAR_WIN` 零侵入、`host_mask_bezel=1` fail-closed 保护）。
+- 新增基于 G06 实车标定的 4 段解析 BMW CAD 轮廓（`mask_mode=4`，RMS `1.17 px`）与 GPU 原生 8 px 闭合银色金属光泽外框（顶部与底部无缝闭合、`13:12` 等比宿主、严守 `GEAR_WIN` 零侵入、`host_mask_bezel=1` fail-closed 保护）；提供 4 档地图显示模式自由切换。
+- 新增 CarPlay 分屏（Dashboard）2D/3D 实景路口图四边动态自适应裁边识别（`cockpit-fullview 1.2.27`），自动支持 HUD 与仪表右侧 BC 栏弹出。
 - 改为极简圆形数字车速卡（仅显示放大数字车速 + 单位，提供 `160 / 180 / 200 px` 三档尺寸，移除「数字车速字体风格」菜单项）。
 - 移除全部卡片背景的描边、顶部白雾渐层与外阴影，改为清透纯黑半透明底板。
 - 保留居中 `400×110` 导航主卡、`2 px` 间距附着式 `400×44` 原生优先车道副卡、统一转向/车道箭头、纯空格居中 ETA 与统一字体排版。

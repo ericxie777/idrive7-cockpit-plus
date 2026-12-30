@@ -29,9 +29,10 @@ All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENS
 3. **Clear Borderless Card Plates & Harmonized Navigation UI**:
    - Removes borders, top white-fog sheen, and outer shadow stacks from all translucent plate options (`glass_light`, `glass_frost`, `glass`, `outline_only`) for crystal-clear pure-black tints on both day and night maps.
    - Centered `400×110` turn card with an attached `400×44` native-first lane sub-card (`2 px` gap), unified turn/lane arrows, whitespace-only centered ETA pill, and unified map typography.
+   - Adaptive CarPlay Split-Screen (Dashboard) 2D/3D junction extraction (`cockpit-fullview 1.2.27`) with dynamic four-edge margin trimming for HUD and Right-BC display.
 4. **Upstream Component Reuse**:
-   - Only the modified `cluster-render` is bumped to `2.9.16` and built in CI.
-   - `waze-on-cluster 2.9.15`, `robertn_waze_cluster 0.7.1`, and `FullView Companion 1.2.26` remain unchanged and reused.
+   - Only modified `cluster-render` (`2.9.16`) and `cockpit-fullview` (`1.2.27`) are bumped and built in CI.
+   - `waze-on-cluster 2.9.15` and `robertn_waze_cluster 0.7.1` remain unchanged and reused.
 
 ## Releases & Versioning
 
