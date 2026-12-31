@@ -33,4 +33,4 @@
   4. CarPlay 分屏（Dashboard）自适应 2D/3D 实景路口图识别与提取（`cockpit-fullview` `1.2.27`）；
   5. 上游 `v0.10.10` 全部新能力（右侧 BC 栏 GPU 卸载与持久记忆、HUD 实时地图投影 v2、M 仪表三档适配、`cluster-render` Dcsm2 会话匹配、BEV 六单位与媒体封面稳定性修复）；
   6. 仅编译修改过的 `cluster-render`（`2.9.20`）与 `cockpit-fullview`（`1.2.27`），直接复用上游 `v0.10.10` 未修改的 `waze-on-cluster`（`2.9.19`）与 `robertn_waze_cluster`（`0.7.1`）。
-- 当前版本：**`eric-v0.10.10-r8`**（MGU Store `0.10.1008`）：修复 1B 一体化车速卡同时开启车速下方信息与「车速下方档位」时档位不显示的 Bug，采用方案 R1（加粗放大转速数字 + 缩小 `RPM` 单位 + 并排加粗 `· D4` 档位）与**中间粗、两端渐细**的收腰分隔线，并支持将「功率/转速」放在第 1 行、「总里程」放在第 2 行自由互换；配套组件均未修改（`cluster-render 2.9.20`、`cockpit-fullview 1.2.27`、`waze-on-cluster 2.9.19`、`robertn_waze_cluster 0.7.1`）。
+- 当前版本：**`eric-v0.10.10-r9`**（MGU Store `0.10.1009`）：「车速下方档位」支持全档位显示（`P / R / N / D1–D8 / S1–S8 / M1–M8`），并将 `cockpit-fullview`（升级至 `1.2.28`）日夜地图检测防抖由 3 秒缩短为 **1 秒（`1000 ms` + 连续 2 帧）**；其余配套组件不变（`cluster-render 2.9.20`、`waze-on-cluster 2.9.19`、`robertn_waze_cluster 0.7.1`）。

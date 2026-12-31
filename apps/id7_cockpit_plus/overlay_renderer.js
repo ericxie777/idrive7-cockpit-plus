@@ -4170,6 +4170,15 @@ class OverlayRenderer {
         const inNormalD = t.stage === 'D' && t.program !== 'S' && t.program !== 'M' &&
             typeof t.gear === 'number' && t.gear >= 1 && t.gear <= 8;
         const dGearText = inNormalD ? ('D' + Math.round(t.gear)) : '';
+        const validGearNum = (typeof t.gear === 'number' && isFinite(t.gear) && t.gear >= 1 && t.gear <= 8) ? Math.round(t.gear) : 0;
+        const allGearText = t.stage === 'P' ? 'P'
+            : t.stage === 'R' ? 'R'
+            : t.stage === 'N' ? 'N'
+            : (t.stage === 'D'
+                ? ((t.program === 'S' || t.program === 'M')
+                    ? (t.program + (validGearNum ? String(validGearNum) : ''))
+                    : ('D' + (validGearNum ? String(validGearNum) : '')))
+                : dGearText);
         const isParked = t.stage === 'P' || (
             !t.stage &&
             (t.speedKmh === null || t.speedKmh === undefined || t.speedKmh < 0.5) &&
@@ -4226,10 +4235,10 @@ class OverlayRenderer {
         const gearNudgeX = Math.round(Number(s.gearNudgeX) || 0);
         const gearNudgeY = Math.round(Number(s.gearNudgeY) || 0);
         const useStandaloneGearBadge = Boolean(
-            gearDisplay === 'below_speed' && inNormalD &&
+            gearDisplay === 'below_speed' && Boolean(allGearText) &&
             (gearNudgeX !== 0 || gearNudgeY !== 0 || (!showBsLine1 && !showBsLine2))
         );
-        const bsGearStr = (gearDisplay === 'below_speed' && !useStandaloneGearBadge) ? dGearText : '';
+        const bsGearStr = (gearDisplay === 'below_speed' && !useStandaloneGearBadge) ? allGearText : '';
         const showBelowSpeed = showBsLine1 || showBsLine2 || Boolean(bsGearStr);
 
         const turnCardCfg = (layoutState.widgets && layoutState.widgets.guidance_turn_card) || {};
@@ -4864,7 +4873,7 @@ class OverlayRenderer {
                     const gpuGbOk = !attachGear1B && this._syncGpuText('gear_badge', {
                         target: 'panel', family: 'bold', size: 26,
                         rect: gbRect, baselineY: gbRect.y + 30,
-                        text: dGearText, align: 'center',
+                        text: allGearText, align: 'center',
                         color: [1, 1, 1, 1], z: 14, max: 6,
                     });
                     if (gpuGbOk) {
@@ -4872,16 +4881,16 @@ class OverlayRenderer {
                     } else {
                         this._hideGpuText('gear_badge');
                         const lGb = this._ensureOrLocal('gear_badge', Object.assign({ target: 'panel', visible: true, z: 14 }, gbRect));
-                        const gbKey = [dGearText, gbRect.w + 'x' + gbRect.h, attachGear1B ? 1 : 0, speedPlate, cardTheme].join('|');
+                        const gbKey = [allGearText, gbRect.w + 'x' + gbRect.h, attachGear1B ? 1 : 0, speedPlate, cardTheme].join('|');
                         if (gbKey !== lGb._renderedKey || (this.cr && !lGb.prevBuf)) {
                             lGb.cv.clear(COL.clear);
                             if (attachGear1B) {
                                 paintNaturalGlassPlate(lGb.cv, spDims.r, { style: speedPlate, theme: cardTheme, flatTop: true });
                                 drawTaperedDivider(lGb.cv, cardTheme === 'light');
                                 const gInk = cardTheme === 'light' ? '#141c28' : VITAL_WHITE;
-                                drawTextClean(lGb.cv, dGearText, Math.round(lGb.cv.w / 2), 27, 22, gInk, { font: 'map_semibold', align: 'center' });
+                                drawTextClean(lGb.cv, allGearText, Math.round(lGb.cv.w / 2), 27, 22, gInk, { font: 'map_semibold', align: 'center' });
                             } else {
-                                drawTextBoldShadow(lGb.cv, dGearText, Math.round(lGb.cv.w / 2), 30, 26, VITAL_WHITE, { font: 'map_semibold', align: 'center' });
+                                drawTextBoldShadow(lGb.cv, allGearText, Math.round(lGb.cv.w / 2), 30, 26, VITAL_WHITE, { font: 'map_semibold', align: 'center' });
                             }
                             lGb._renderedKey = gbKey;
                         }

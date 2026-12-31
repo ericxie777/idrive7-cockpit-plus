@@ -921,7 +921,7 @@ int main(int argc, char **argv) {
                 diag.themeSamples = candidate ? 1 : 0;
             } else {
                 ++diag.themeSamples;
-                if (diag.themeSamples >= 3 && afterGrab-diag.themeSince >= 3000 && diag.mapTheme != candidate) {
+                if (diag.themeSamples >= 2 && afterGrab-diag.themeSince >= 1000 && diag.mapTheme != candidate) {
                     diag.mapTheme = candidate;
                     stateDirty = true;
                 }

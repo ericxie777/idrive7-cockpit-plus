@@ -18,7 +18,7 @@ All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENS
 | --- | --- |
 | ![Day in-car photo](docs/images/eric/realcar-day.jpg) | ![Night in-car photo](docs/images/eric/realcar-night.jpg) |
 
-## Software-Rendered Visual Preview (`eric-v0.10.10-r8`)
+## Software-Rendered Visual Preview (`eric-v0.10.10-r9`)
 
 | Day FullView (Auto Light Plates + 1B Unified Speed Card + Option A Brake Bar + Borderless Junction) | Night FullView (Auto Dark Plates + 1B Unified Speed+Gear Card + Hidden Idle Brake Bar + Borderless Junction) |
 | --- | --- |
@@ -60,9 +60,9 @@ All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENS
 
    ![CarPlay split-screen extracted 3D junction rendered with borderless r=18 rounded corners](docs/images/eric/junction-borderless.png)
 
-7. **CarPlay Split-Screen (Dashboard) Vision & Day/Night Detection (`cockpit-fullview 1.2.27`)**:
+7. **CarPlay Split-Screen (Dashboard) Vision & 1s Day/Night Detection (`cockpit-fullview 1.2.28`)**:
    - Adds `findAdaptiveJunctionInDashboardCard()` using two-tone header+body sampling and four-edge dynamic trimming to extract 2D/3D junctions from CarPlay Dashboard cards for HUD and Right-BC display.
-   - Adds `classifyMapTheme()` with 3-second debounced day/night map theme classification.
+   - Updates `classifyMapTheme()` to **1-second (`1000 ms` + 2 consecutive frames)** debounced day/night map theme classification for snappy automatic card theme switching.
 8. **Menu Cleanup, Upstream Component Reuse & CI Automation**:
    - Removes redundant menu items (`speedFontStyle`, `belowSpeedPlate`, `mapBezelFeather*`, `turnCardAlign`, `clusterCidLaneScale`) and automatically hides hybrid/EV-only settings (`hvSocGauge`, `iceChargeBar`, `evEffUnit`) on pure ICE vehicles.
    - Reuses unmodified upstream `v0.10.10` packages (`waze-on-cluster 2.9.19`, `robertn_waze_cluster 0.7.1`) via `release/reuse_upstream.py`; only modified `cluster-render` (`2.9.20`) and `cockpit-fullview` (`1.2.27`) are built in CI.
@@ -76,7 +76,7 @@ All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENS
 ## Releases & Versioning
 
 - Release tags follow `eric-vMAJOR.MINOR.PATCH-rREV` (starting at `r1` per upstream release).
-- MGU Store app versions encode as `MAJOR.MINOR.(PATCH*100+REV)` (`REV` 1–99). Current release: **`eric-v0.10.10-r8`** (MGU **`0.10.1008`**).
+- MGU Store app versions encode as `MAJOR.MINOR.(PATCH*100+REV)` (`REV` 1–99). Current release: **`eric-v0.10.10-r9`** (MGU **`0.10.1009`**).
 - Always install and verify while parked. See [Releases](https://github.com/ericxie777/idrive7-cockpit-plus/releases) for packages.
 
 Original author: Hyperionism (国境线). See [LICENSE](LICENSE) and [NOTICE](NOTICE).
