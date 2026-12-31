@@ -12,9 +12,9 @@ All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENS
 
 [中文说明](README.md) · [Issues](https://github.com/ericxie777/idrive7-cockpit-plus/issues) · [Discussions](https://github.com/ericxie777/idrive7-cockpit-plus/discussions)
 
-## Real In-Car Photos (2022 BMW X6 G06 30i · `eric-v0.10.10-r5`)
+## Real In-Car Photos (2022 BMW X6 G06 30i · `eric-v0.10.10-r8`)
 
-| Day In-Car (C∞ 1:1 BMW Optical Light-Pipe Bezel + Circle Speed + Borderless `r=18` Junction) | Night In-Car (C∞ 1:1 BMW Optical Light-Pipe Bezel + `2 px` Attached Lane Card + Clean Media Card) |
+| Day In-Car (Auto White Translucent Plates + 1B Unified Speed Card + Tapered Divider + Crisp Text) | Night In-Car (Auto Dark Translucent Plates + 1B Unified Speed Card + `2 px` Lane Card + Clean Media) |
 | --- | --- |
 | ![Day in-car photo](docs/images/eric/realcar-day.jpg) | ![Night in-car photo](docs/images/eric/realcar-night.jpg) |
 

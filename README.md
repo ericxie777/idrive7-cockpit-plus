@@ -12,9 +12,9 @@
 
 [English](README_EN.md) · [Issues 反馈](https://github.com/ericxie777/idrive7-cockpit-plus/issues) · [Discussions 讨论区](https://github.com/ericxie777/idrive7-cockpit-plus/discussions)
 
-## 实车效果实拍（2022 BMW X6 G06 30i · `eric-v0.10.10-r5`）
+## 实车效果实拍（2022 BMW X6 G06 30i · `eric-v0.10.10-r8`）
 
-| 白天实拍（C∞ 1:1 原厂光导管外框 + 圆形车速 + 无边框 `r=18` 实景路口图） | 夜间实拍（C∞ 1:1 原厂光导管外框 + `2 px` 附着车道副卡 + 无弧形背景媒体卡） |
+| 白天实拍（自动白透卡片 + 1B 一体化车速卡 + 收腰分隔线 + 无描边锐利黑字） | 夜间实拍（自动黑透卡片 + 1B 一体化车速卡 + `2 px` 附着车道副卡 + 纯净媒体卡） |
 | --- | --- |
 | ![白天实车实拍](docs/images/eric/realcar-day.jpg) | ![夜间实车实拍](docs/images/eric/realcar-night.jpg) |
 
