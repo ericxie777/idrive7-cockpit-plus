@@ -923,8 +923,6 @@ function drawTextBoldShadow(cv, str, x, y, size, color, opts) {
 
 function drawTextClean(cv, str, x, y, size, color, opts) {
     const o = Object.assign({ literal: true }, opts || {});
-    cv.text(str, x + 1, y + 2, size, [2, 5, 10, 185], o);
-    cv.text(str, x, y + 1, size, [2, 5, 10, 135], o);
     return cv.text(str, x, y, size, color, o);
 }
 

@@ -33,4 +33,4 @@
   4. CarPlay 分屏（Dashboard）自适应 2D/3D 实景路口图识别与提取（`cockpit-fullview` `1.2.27`）；
   5. 上游 `v0.10.10` 全部新能力（右侧 BC 栏 GPU 卸载与持久记忆、HUD 实时地图投影 v2、M 仪表三档适配、`cluster-render` Dcsm2 会话匹配、BEV 六单位与媒体封面稳定性修复）；
   6. 仅编译修改过的 `cluster-render`（`2.9.20`）与 `cockpit-fullview`（`1.2.27`），直接复用上游 `v0.10.10` 未修改的 `waze-on-cluster`（`2.9.19`）与 `robertn_waze_cluster`（`0.7.1`）。
-- 当前版本：**`eric-v0.10.10-r6`**（MGU Store `0.10.1006`）：新增卡片明暗主题（自动/白天/黑夜，保留 4 档深浅）、车速卡升级为 1B 紧凑圆角一体化卡片（`160×120 / 176×132 / 196×148`，与下方 1–2 行信息或 `D2` 档位 `0 px` 无缝延伸拼接）、机械刹车指示条升级为方案 A（松刹隐藏、踩刹显示连续圆角渐变光条）、纯油车菜单自动隐藏混动/电车专属项；配套组件均未修改（`cluster-render 2.9.20`、`cockpit-fullview 1.2.27`、`waze-on-cluster 2.9.19`、`robertn_waze_cluster 0.7.1`）。
+- 当前版本：**`eric-v0.10.10-r7`**（MGU Store `0.10.1007`）：在 `r6`（卡片明暗主题自动/白天/黑夜 + 4 档深浅、1B 紧凑圆角一体化车速卡、方案 A 刹车光条、纯油车菜单自动精简）基础上，移除带底板卡片文字的两层暗影描边（`drawTextClean` 纯净单色锐利渲染）；配套组件均未修改（`cluster-render 2.9.20`、`cockpit-fullview 1.2.27`、`waze-on-cluster 2.9.19`、`robertn_waze_cluster 0.7.1`）。
