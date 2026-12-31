@@ -874,7 +874,7 @@ function testClusterWidgetPlateToggles() {
   assert.strictEqual(r.layers.guidance_turn_card.visible, true, 'turn card must read maneuver from hn.show when hn.guide is provider string');
   assert.strictEqual(r.layers.guidance_turn_card.rect.y, 18, 'turn card relocated into 5AU top-center pocket');
   assert.strictEqual(r.layers.lane_guidance, undefined, 'cluster lane_guidance layer must be removed (stock OEM cluster lanes used)');
-  assert.strictEqual(pxAt(r.layers.speed.cv, 24, 10)[3], 0, 'speed default frameless body sample must be transparent');
+  assert.strictEqual(pxAt(r.layers.speed.cv, 0, 0)[3], 0, 'speed compact rounded corner must remain transparent');
   assert.strictEqual(pxAt(r.layers.guidance_turn_card.cv, 0, 0)[3], 0, 'card corner must remain transparent');
   for (const name of ['guidance_turn_card', 'eta_pill']) {
     const cv = r.layers[name].cv;

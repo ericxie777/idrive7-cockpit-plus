@@ -1286,12 +1286,15 @@ function drawHudLaneLayer(cv, row, opts) {
     }
     const mid = Math.round(cv.w / 2);
     const compact = Boolean(opts && opts.compactArrows);
-    const col = compact ? [255,255,255,255] : [242,245,250,255], dim = compact ? [140,145,153,255] : [130,142,158,210];
+    const lightTheme = Boolean(opts && opts.lightTheme);
+    const col = lightTheme ? [20, 28, 40, 255] : (compact ? [255,255,255,255] : [242,245,250,255]);
+    const dim = lightTheme ? [148, 158, 174, 220] : (compact ? [140,145,153,255] : [130,142,158,210]);
+    const accent = lightTheme ? [20, 28, 40, 255] : LANE_UNDERLINE;
     if (cv.h >= 96 && (row.next || row.anim)) {
         drawGuidanceRows(cv, { lanes: row }, mid, col, dim, row.lanes.length,
             row.next, row.anim, 16, cv.h - 30);
     } else {
-        drawLaneRow(cv, row, mid, Math.round(compact ? cv.h / 2 : (cv.h - 6) / 2), col, dim, LANE_UNDERLINE,
+        drawLaneRow(cv, row, mid, Math.round(compact ? cv.h / 2 : (cv.h - 6) / 2), col, dim, accent,
             { maxW: cv.w - 20, cellMaxW: compact ? 39 : 42, h: compact ? Math.max(16, Math.min(38, Math.round(cv.h * 30 / 44), cv.h - 8)) : Math.max(16, Math.min(38, cv.h - 14)), alpha: 1, underlineAlpha: compact ? 0 : 1, compactArrows: compact });
     }
 }

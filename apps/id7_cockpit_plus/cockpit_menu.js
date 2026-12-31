@@ -193,9 +193,9 @@ const pages = {
     cluster: 'clusterSpeedOverlay speedScale speedPlate speedDisplayOffset ' +
         'widgetMedia mediaBackdrop mediaShowAlbum widgetTrip tripArcTheme widgetTpms bcDefaultPage ' +
         'gearDisplay brakeIndicator cabinTempDisplay hvSocGauge iceChargeBar cornerLeftDisplay cornerRightDisplay ' +
-        'belowSpeedLine1 belowSpeedLine2 belowSpeedPlate',
+        'belowSpeedLine1 belowSpeedLine2',
     nav: 'mapHostMode mClusterMode mClusterSportPolicy nativeMapZoom clusterPauseInSport ' +
-        'clusterTurnCard turnCardTriggerM turnCardScale turnCardPlate ' +
+        'clusterTurnCard turnCardTriggerM turnCardScale cardThemeMode turnCardPlate ' +
         'clusterEtaPill etaPillScale etaPillPlate cidJunctionCluster amapLaneOutput callsHudOnly',
     hud: 'scene hudNavMode hudMapMode hudMapSize hudMapZoom hudMapPureFilter hudMapNavOverlay hudLayoutProfile hudCalib hudShowRoad hudShowTurn hudJunctionMode hudJunctionTriggerM ' +
         'hudShowLanes hudHeadway hudShowVitals hudLine1 hudLine2 hudLine3 hudPauseInSport',
@@ -470,6 +470,10 @@ function createMenu(ctx, actions) {
                 return ex && (ex.active || ex.busy);
             }
             if (page === 'nav' && (k === 'mClusterYieldSM' || k === 'mClusterSportPolicy') && !settings.get('mClusterMode')) return false;
+            const vehSetting = settings.get('vehicle');
+            const isIceMenu = vehSetting === 'ice' ||
+                (vehSetting !== 'phev' && vehSetting !== 'bev' && telemetry && telemetry.profile && telemetry.profile.vehicleType === 'ice');
+            if (isIceMenu && (k === 'hvSocGauge' || k === 'iceChargeBar' || k === 'evEffUnit')) return false;
             if (page === 'hud') {
                 const hMode = settings.get('hudNavMode') || 'own_nav_minimap';
                 if (hMode !== 'map_projection' && /^(hudMapMode|hudMapSize|hudMapZoom|hudMapPureFilter|hudMapNavOverlay)$/.test(k)) return false;

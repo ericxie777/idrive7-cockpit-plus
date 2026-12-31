@@ -113,7 +113,7 @@ function backdrop(day, route){
  for(let y=0;y<120;y++){const a=Math.round(255*(1-y/120));c.fillRect(0,y,1920,1,[4,8,13,a]);c.fillRect(0,719-y,1920,1,[4,8,13,a]);}
  return c;
 }
-let fixedPlate;
+let nightPlate;
 for(const [idx,theme] of ['day','night'].entries()){
  m.cidVision.mapTheme=theme;
  r.render(m,cfg,1000+idx*1000);
@@ -126,13 +126,17 @@ for(const [idx,theme] of ['day','night'].entries()){
  const t=r.layers.guidance_turn_card, lane=r.layers.cluster_cid_lane,speed=r.layers.speed;
  assert.strictEqual(t.cv.w,400);assert.strictEqual(t.cv.h,110);
  assert.strictEqual(lane.cv.w,t.cv.w);assert.strictEqual(lane.rect.y,t.rect.y+t.cv.h+2);
- assert.strictEqual(speed.cv.w,180);assert.strictEqual(speed.cv.h,180);
+ assert.strictEqual(speed.cv.w,176);assert.strictEqual(speed.cv.h,132);
  assert(at(t.cv,0,0)[3]===0);
  const pix=at(t.cv,30,50);
- if(fixedPlate)assert.deepStrictEqual(Buffer.from(t.cv.d),fixedPlate,'day/night must produce identical Hyperionism plate and text');else fixedPlate=Buffer.from(t.cv.d);
- assert(at(t.cv,200,106)[3]>0 && at(lane.cv,200,3)[3]>0,'Hyperionism plate bodies render cleanly');
- assert(pix[0]<60 && pix[3]>=68 && pix[3]<=100,'Hyperionism glass_light translucent plate');
- assert.strictEqual(at(speed.cv,10,10)[3],0,'Hyperionism default frameless speed plate');
+ assert(at(t.cv,200,106)[3]>0 && at(lane.cv,200,3)[3]>0,'plate bodies render cleanly');
+ if(theme==='day'){
+  assert(pix[0]>240 && pix[1]>240 && pix[2]>240 && pix[3]===168,'day auto mode uses light white translucent glass_light (alpha 168)');
+ } else {
+  nightPlate=Buffer.from(t.cv.d);
+  assert(pix[0]<10 && pix[3]===72,'night auto mode uses dark black translucent glass_light (alpha 72)');
+ }
+ assert.strictEqual(at(speed.cv,0,0)[3],0,'compact rounded speed card has transparent corners');
  const med=new Canvas(536,520);
  r._paintRightMedia(med,m.telemetry.media,null,1244,88,false,{isIce:true});
  assert.strictEqual(at(med,25,250)[3],0,'no additional media background');
@@ -143,12 +147,12 @@ for(const [idx,theme] of ['day','night'].entries()){
   nav.blit(scene,20-t.rect.x,12-t.rect.y);
   fs.writeFileSync(path.join(out,theme==='day'?'EricCockpit-Nav-Day.png':'EricCockpit-Nav-Night.png'),nav.png(2));
  }
- console.log('PASS '+theme+' actual render, 400px attached lane, 264px frameless speed, Hyperionism plates');
+ console.log('PASS '+theme+' actual render, 400px attached lane, 176x132 compact speed, auto day/night plates');
 }
-// Legacy persisted ios_glass must safely fall back to Hyperionism defaults
+// Legacy persisted ios_glass must safely fall back to glass_light
 r.render(m,Object.assign({},cfg,{turnCardPlate:'ios_glass',etaPillPlate:'ios_glass',speedPlate:'ios_glass'}),3100);
-assert.deepStrictEqual(Buffer.from(r.layers.guidance_turn_card.cv.d),fixedPlate,'legacy ios_glass falls back to glass_light');
-assert.strictEqual(at(r.layers.speed.cv,10,10)[3],0,'legacy speed ios_glass falls back to glass_light (transparent outside circle)');
+assert.deepStrictEqual(Buffer.from(r.layers.guidance_turn_card.cv.d),nightPlate,'legacy ios_glass falls back to glass_light');
+assert.strictEqual(at(r.layers.speed.cv,0,0)[3],0,'legacy speed ios_glass falls back to glass_light (transparent outside rounded corner)');
 m.cidVision.lane.active=false;r.render(m,cfg,3500);assert(!r.layers.cluster_cid_lane.visible);
 r.render(m,Object.assign({},cfg,{turnCardPlate:'none'}),4000);assert(r.layers.guidance_turn_card.cv.d[(10*400+10)*4+3]===0);
 const settings=require(path.join(APP_DIR,'app.json')).settings;

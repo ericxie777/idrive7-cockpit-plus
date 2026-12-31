@@ -331,26 +331,38 @@ function inBox(x, y, box) {
         assert.strictEqual(r.layers.gear_d.visible, false);
 
         modelBase.telemetry.program = 'D';
+        // Option A brake rail: hidden when not braking; when braking, hidden in Park (P) and visible in R/N/D
         ['P', 'R', 'N'].forEach((st) => {
             modelBase.telemetry.stage = st;
+            modelBase.telemetry.frictionG = 0;
             r.render(modelBase, { enabled: true, gearDisplay: 'next_to_d', brakeIndicator: 'bar_num' }, 1600);
             assert.strictEqual(r.layers.gear_d.visible, false);
-            assert.strictEqual(r.layers.brake_rail.visible, st !== 'P', 'brake_rail must hide in Park (P) and stay visible in ' + st);
+            assert.strictEqual(r.layers.brake_rail.visible, false, 'Option A brake_rail hides when not braking in ' + st);
+            modelBase.telemetry.frictionG = 0.25;
+            r.render(modelBase, { enabled: true, gearDisplay: 'next_to_d', brakeIndicator: 'bar_num' }, 1650);
+            assert.strictEqual(r.layers.brake_rail.visible, st !== 'P', 'Option A brake_rail hides in Park (P) and shows while braking in ' + st);
         });
+        modelBase.telemetry.frictionG = 0;
 
         // Stationary / charging state before EGS emits stage (stage=null, speed=0, gear=null) must also hide brake_rail
         modelBase.telemetry.stage = null;
         modelBase.telemetry.gear = null;
         modelBase.telemetry.speedKmh = 0;
+        modelBase.telemetry.frictionG = 0.25;
         r.render(modelBase, { enabled: true, gearDisplay: 'next_to_d', brakeIndicator: 'bar_num' }, 1800);
         assert.strictEqual(r.layers.brake_rail.visible, false, 'brake_rail must hide when parked/charging with stage=null');
 
-        // Stopped at traffic light in D (stage='D', speed=0) must keep brake_rail visible
+        // Stopped at traffic light in D (stage='D', speed=0): hidden when off brake, visible when on brake
         modelBase.telemetry.stage = 'D';
         modelBase.telemetry.gear = 1;
         modelBase.telemetry.speedKmh = 0;
+        modelBase.telemetry.frictionG = 0;
         r.render(modelBase, { enabled: true, gearDisplay: 'next_to_d', brakeIndicator: 'bar_num' }, 1900);
-        assert.strictEqual(r.layers.brake_rail.visible, true, 'brake_rail must remain visible when stopped in D');
+        assert.strictEqual(r.layers.brake_rail.visible, false, 'Option A brake_rail hides when off brake in D');
+        modelBase.telemetry.frictionG = 0.22;
+        r.render(modelBase, { enabled: true, gearDisplay: 'next_to_d', brakeIndicator: 'bar_num' }, 1950);
+        assert.strictEqual(r.layers.brake_rail.visible, true, 'Option A brake_rail shows while braking in D');
+        modelBase.telemetry.frictionG = 0;
     });
 
     /* 7. Pixel-Level Hardware Clearance Audit (5 Cluster Zones + 800x480 HUD) */
@@ -440,12 +452,16 @@ function inBox(x, y, box) {
                 }
             }
             assert(ctPainted > 250, 'cabin_temp car-silhouette badge must paint frame + digits');
-            assert.strictEqual(r.layers.below_speed.rect.x, r.lastSummary.showClusterSpeed ? 352 : 392, 'below_speed must sit centered under speed digits');
-            assert.strictEqual(r.layers.below_speed.rect.y, r.lastSummary.showClusterSpeed ? 450 : 445, 'below_speed must sit cleanly below speed card');
+            assert.strictEqual(r.layers.below_speed.rect.x, r.lastSummary.showClusterSpeed ? 394 : 392, 'below_speed must sit flush-aligned under 1B compact speed card');
+            assert.strictEqual(r.layers.below_speed.rect.y, r.lastSummary.showClusterSpeed ? (r.layers.speed.rect.y + r.layers.speed.rect.h) : 445, 'below_speed must join speed card seamlessly at 0px gap');
             assert.strictEqual(r.layers.corner_right.rect.y, 646, 'corner_right must sit shifted 3px down at y=646 away from battery icon');
             assert.strictEqual(CLUSTER_LAYER_NAMES.length, 5);
             CLUSTER_LAYER_NAMES.forEach((name) => {
                 const l = r.layers[name];
+                if (name === 'brake_rail' && !(scenarios[si].telemetry && scenarios[si].telemetry.frictionG > 0.02)) {
+                    assert(l && !l.visible, scenarios[si].name + ' Option A brake_rail must hide when idle');
+                    return;
+                }
                 assert(l && l.visible, scenarios[si].name + ' missing ' + name);
                 const { x: ox, y: oy, w, h } = l.rect;
                 const d = l.cv.d;
@@ -3313,9 +3329,9 @@ function inBox(x, y, box) {
         assert.strictEqual(r.layers.eta_pill.rect.y, 628);
         assert(!r.layers.guidance_turn_card || !r.layers.guidance_turn_card.visible, 'turn card must wait until within trigger distance');
         assert.strictEqual(r.layers.speed.visible, true);
-        assert.strictEqual(r.layers.speed.rect.w, 180);
-        assert.strictEqual(r.layers.speed.rect.h, 180);
-        assert.strictEqual(r.layers.speed.cv.d[3], 0, 'circular digital speed corners must remain transparent');
+        assert.strictEqual(r.layers.speed.rect.w, 176);
+        assert.strictEqual(r.layers.speed.rect.h, 132);
+        assert.strictEqual(r.layers.speed.cv.d[3], 0, 'compact rounded speed corners must remain transparent');
 
         // Verify scalable speed / turn card / ETA pill + sporty italic speed + turnCardAlign & turnCardTextOffsetX
         const sportRes = Object.assign({}, settings, {
@@ -3324,7 +3340,7 @@ function inBox(x, y, box) {
             etaPillScale: 'large',
         });
         r.render(model, sportRes, 1300);
-        assert.strictEqual(r.layers.speed.rect.w, 200, 'speedScale=large must enlarge circular speed canvas to 200px');
+        assert.strictEqual(r.layers.speed.rect.w, 196, 'speedScale=large must enlarge compact rounded speed canvas to 196x148');
         assert(r.layers.eta_pill.rect.w > ETA_PILL_BASE.w, 'etaPillScale=large must enlarge ETA capsule');
         r.render(model, settings, 1400);
 
@@ -10891,13 +10907,12 @@ function inBox(x, y, box) {
         r.render(baseM, baseS, 10000);
         assert.strictEqual(r.layers.rw_media.prevBuf, null, 'rejected cr.pixels() must NOT populate prevBuf');
 
-        // Accepted pixels -> prevBuf populated & GPU progress bar + brake rail effects created
+        // Accepted pixels -> prevBuf populated & GPU media progress bar effect created (Option A brake rail uses smooth CPU rounded bar)
         acceptPixels = true;
         r.render(baseM, baseS, 10500);
         assert.ok(r.layers.rw_media.prevBuf !== null, 'accepted cr.pixels() must populate prevBuf');
-        assert.ok(effectCalls.length >= 2, 'GPU progress bar & brake rail effects must be created');
+        assert.ok(effectCalls.length >= 1, 'GPU progress bar effect must be created');
         assert.ok(uniformCalls.some((u) => u.name === 'u_prog'), 'u_prog uniform must be sent');
-        assert.ok(uniformCalls.some((u) => u.name === 'u_brake'), 'u_brake uniform must be sent');
 
         // BC page switch must NOT emit removed BC dots shader or invalid opacity animate
         baseM.telemetry.media.bcStep = 1;
@@ -11703,10 +11718,10 @@ function inBox(x, y, box) {
         });
         const baseS = { enabled: true, displayTarget: 'both', mapHostMode: 'fullview_dials', widgetMedia: true, widgetTrip: true, widgetTpms: true, brakeIndicator: 'bar_only' };
 
-        // 1. Initial media render creates GPU prog & brake effects
+        // 1. Initial media render creates GPU prog effect (Option A brake rail uses smooth CPU rounded bar)
         r.render(mkModel(0, 'Song A'), baseS, 10000);
         const rwMediaRef = r.layers.rw_media.ref;
-        assert.ok(r._mediaProgGpu && r._brakeGpu, 'mediaProg & brake GPU effects must exist');
+        assert.ok(r._mediaProgGpu, 'mediaProg GPU effect must exist');
 
         // 2. renderMediaFast passes skipProgBar: true when GPU prog is active
         let seenSkipProg = null;
@@ -11719,17 +11734,12 @@ function inBox(x, y, box) {
         assert.strictEqual(seenSkipProg, true, 'renderMediaFast must pass skipProgBar: true when GPU progress is active');
         r._paintRightMedia = origPaint;
 
-        // 3. refused on progRef fails over ONLY mediaProg, leaving brakeGpu alive
+        // 3. refused on progRef fails over mediaProg cleanly
         const progRef = r._mediaProgGpu.ref;
-        const brakeRef = r._brakeGpu.ref;
         fakeCr.emit('refused', 'set', progRef, 'bad_uniform');
         assert.strictEqual(r._mediaProgGpuFailed, true, 'refused must disable mediaProgGpu');
         assert.strictEqual(r._mediaProgGpu, null, 'refused must drop mediaProgGpu');
-        assert.strictEqual(r._brakeGpuFailed, false, 'refused on mediaProg must NOT disable brakeGpu');
         assert.ok(dropCalls.indexOf(progRef) >= 0, 'progRef must be dropped on refused');
-        fakeCr.emit('refused', 'set', brakeRef, 'bad_brake');
-        assert.strictEqual(r._brakeGpuFailed, true, 'refused must disable brakeGpu');
-        assert.strictEqual(r._brakeGpu, null, 'refused must drop brakeGpu');
 
         // 4. First page switch media -> trip uploads rw_trip once, byte-exact with shared canvas
         pixelCalls.length = 0;
@@ -13000,6 +13010,7 @@ function inBox(x, y, box) {
             gearDisplay: 'next_to_d',
             cornerRightDisplay: 'soc12',
             clusterSpeedOverlay: 'on',
+            speedPlate: 'none',
         });
         const fullSlotM = (bcStep, elapsedSec) => {
             const m = mkModel(bcStep, 'Song', elapsedSec, 1);
