@@ -1,18 +1,30 @@
 # Eric Cockpit+ · 个性化分支
 
+[![Release](https://img.shields.io/github/v/release/ericxie777/idrive7-cockpit-plus?label=Release&color=2b7de9)](https://github.com/ericxie777/idrive7-cockpit-plus/releases)
+[![Downloads](https://img.shields.io/github/downloads/ericxie777/idrive7-cockpit-plus/total?label=Downloads&color=1f9d55)](https://github.com/ericxie777/idrive7-cockpit-plus/releases)
+[![Discussions](https://img.shields.io/github/discussions/ericxie777/idrive7-cockpit-plus?label=Discussions)](https://github.com/ericxie777/idrive7-cockpit-plus/discussions)
+[![Issues](https://img.shields.io/github/issues/ericxie777/idrive7-cockpit-plus?label=Issues)](https://github.com/ericxie777/idrive7-cockpit-plus/issues)
+[![License](https://img.shields.io/github/license/ericxie777/idrive7-cockpit-plus)](LICENSE)
+
 本项目是基于 [Hyperionism / idrive7-cockpit-plus](https://github.com/Hyperionism/idrive7-cockpit-plus)（上游基线 `v0.10.10`）的个人定制分支，由 [ericxie777](https://github.com/ericxie777) 面向 **2022 BMW X6 G06 30i（iDrive 7 · MGU + KOMBI4）** 持续维护。
 
 项目完整保留原作者 **Hyperionism（国境线）** 署名、[LICENSE](LICENSE)（GPL-3.0-only）与 [NOTICE](NOTICE) 声明，并优先复用未修改的上游核心组件包，仅对实际改动的组件独立构建与管理版本。
 
-[English](README_EN.md)
+[English](README_EN.md) · [Issues 反馈](https://github.com/ericxie777/idrive7-cockpit-plus/issues) · [Discussions 讨论区](https://github.com/ericxie777/idrive7-cockpit-plus/discussions)
 
-## 整体效果预览
+## 实车效果实拍（2022 BMW X6 G06 30i · `eric-v0.10.10-r5`）
 
-| 白天全屏效果（C∞ 1:1 原厂光导管外框 + 圆形车速 + 居中档位 + 无边框路口图） | 夜间全屏效果（C∞ 1:1 原厂光导管外框 + 圆形车速 + 居中两行数据 + 无边框路口图） |
+| 白天实拍（C∞ 1:1 原厂光导管外框 + 圆形车速 + 无边框 `r=18` 实景路口图） | 夜间实拍（C∞ 1:1 原厂光导管外框 + `2 px` 附着车道副卡 + 无弧形背景媒体卡） |
+| --- | --- |
+| ![白天实车实拍](docs/images/eric/realcar-day.jpg) | ![夜间实车实拍](docs/images/eric/realcar-night.jpg) |
+
+## 软件渲染预览
+
+| 白天全屏预览（C∞ 1:1 原厂光导管外框 + 圆形车速 + 居中档位 + 无边框路口图） | 夜间全屏预览（C∞ 1:1 原厂光导管外框 + 圆形车速 + 居中两行数据 + 无边框路口图） |
 | --- | --- |
 | ![白天全屏效果](docs/images/eric/fullview-day.png) | ![夜间全屏效果](docs/images/eric/fullview-night.png) |
 
-*说明：本文所有预览图均由项目实际渲染代码与模拟地图/导航数据生成（非实车照片），仅用于展示排版与样式；实车图层覆盖与安全让位以实车验证为准。*
+*说明：上方「实车效果实拍」为 2022 BMW X6 G06 实车拍摄；本节及下文其余示意图均由项目实际渲染代码与模拟地图/导航数据生成（非实车照片），仅用于展示排版与样式；不同车型实车图层覆盖与安全让位请以实车验证为准。*
 
 ## 相对 Hyperionism 原版（v0.10.10）的完整修改清单
 
@@ -67,6 +79,11 @@
 - MGU Store 软件源：`ericxie777/idrive7-cockpit-plus`。
 - 请在**停车状态**下通过 MGU Store 安装或更新 `id7_cockpit_plus` 及配套组件（`cluster-render 2.9.20`、`cockpit-fullview 1.2.27`、`waze-on-cluster 2.9.19`），并在停车状态下核对仪表关键显示、告警灯与原厂让位功能；若出现异常，立即恢复原正常版本。
 - 首次安装配置指南请参考原项目：[Hyperionism / idrive7-cockpit-plus](https://github.com/Hyperionism/idrive7-cockpit-plus#安装与首次配置)。
+
+## 反馈与交流
+
+- 遇到装车适配问题、Bug 或有界面优化建议，欢迎在 [GitHub Issues](https://github.com/ericxie777/idrive7-cockpit-plus/issues) 提交反馈（建议附车型年份、iDrive 7 版本、当前 Cockpit+ 版本号及实拍照片）。
+- 车型实拍分享、日常使用经验或功能想法交流，欢迎前往 [GitHub Discussions](https://github.com/ericxie777/idrive7-cockpit-plus/discussions)。
 
 ## 版本命名规则
 

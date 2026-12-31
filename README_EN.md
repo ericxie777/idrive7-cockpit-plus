@@ -1,18 +1,30 @@
 # Eric Cockpit+ · Personal Fork
 
+[![Release](https://img.shields.io/github/v/release/ericxie777/idrive7-cockpit-plus?label=Release&color=2b7de9)](https://github.com/ericxie777/idrive7-cockpit-plus/releases)
+[![Downloads](https://img.shields.io/github/downloads/ericxie777/idrive7-cockpit-plus/total?label=Downloads&color=1f9d55)](https://github.com/ericxie777/idrive7-cockpit-plus/releases)
+[![Discussions](https://img.shields.io/github/discussions/ericxie777/idrive7-cockpit-plus?label=Discussions)](https://github.com/ericxie777/idrive7-cockpit-plus/discussions)
+[![Issues](https://img.shields.io/github/issues/ericxie777/idrive7-cockpit-plus?label=Issues)](https://github.com/ericxie777/idrive7-cockpit-plus/issues)
+[![License](https://img.shields.io/github/license/ericxie777/idrive7-cockpit-plus)](LICENSE)
+
 Personal derivative of [Hyperionism / idrive7-cockpit-plus](https://github.com/Hyperionism/idrive7-cockpit-plus) (based on upstream `v0.10.10`), maintained by [ericxie777](https://github.com/ericxie777) for **2022 BMW X6 G06 30i (iDrive 7 · MGU + KOMBI4)**.
 
 All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENSE) (`GPL-3.0-only`), and [NOTICE](NOTICE) terms are preserved. Unmodified upstream components are reused as-is without recompilation.
 
-[中文说明](README.md)
+[中文说明](README.md) · [Issues](https://github.com/ericxie777/idrive7-cockpit-plus/issues) · [Discussions](https://github.com/ericxie777/idrive7-cockpit-plus/discussions)
 
-## Visual Preview
+## Real In-Car Photos (2022 BMW X6 G06 30i · `eric-v0.10.10-r5`)
+
+| Day In-Car (C∞ 1:1 BMW Optical Light-Pipe Bezel + Circle Speed + Borderless `r=18` Junction) | Night In-Car (C∞ 1:1 BMW Optical Light-Pipe Bezel + `2 px` Attached Lane Card + Clean Media Card) |
+| --- | --- |
+| ![Day in-car photo](docs/images/eric/realcar-day.jpg) | ![Night in-car photo](docs/images/eric/realcar-night.jpg) |
+
+## Software-Rendered Visual Preview
 
 | Day FullView (C∞ 1:1 BMW Optical Light-Pipe Bezel + Circle Speed + Centered Gear + Borderless Junction) | Night FullView (C∞ 1:1 BMW Optical Light-Pipe Bezel + Circle Speed + Centered Below-Speed + Borderless Junction) |
 | --- | --- |
 | ![Day FullView preview](docs/images/eric/fullview-day.png) | ![Night FullView preview](docs/images/eric/fullview-night.png) |
 
-*All preview images below are software-rendered directly by the project's actual rendering code with simulated map and guidance data (not in-car photographs); in-car layering and OEM safety yield behavior must always be verified in-vehicle.*
+*Note: The top pair are real in-car photographs on a 2022 BMW X6 G06; all other previews below are software-rendered directly by the project's actual rendering code with simulated map and guidance data. Always verify in-car layering and OEM safety yield behavior while parked.*
 
 ## Complete Modifications Over Upstream Hyperionism v0.10.10
 
@@ -55,6 +67,11 @@ All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENS
    - Removes redundant menu items (`speedFontStyle`, `mapBezelFeather*`, `turnCardAlign`, `clusterCidLaneScale`).
    - Reuses unmodified upstream `v0.10.10` packages (`waze-on-cluster 2.9.19`, `robertn_waze_cluster 0.7.1`) via `release/reuse_upstream.py`; only modified `cluster-render` (`2.9.20`) and `cockpit-fullview` (`1.2.27`) are built in CI.
    - Adds `eric-check.yml` (automated unit/syntax checks) and daily `upstream-sync.yml` (upstream release tracking).
+
+## Feedback & Community
+
+- Report bugs, vehicle fitment issues, or UI suggestions via [GitHub Issues](https://github.com/ericxie777/idrive7-cockpit-plus/issues) (include vehicle model/year, iDrive 7 version, Cockpit+ release tag, and photos if possible).
+- Share in-car photos, setups, or general questions in [GitHub Discussions](https://github.com/ericxie777/idrive7-cockpit-plus/discussions).
 
 ## Releases & Versioning
 
