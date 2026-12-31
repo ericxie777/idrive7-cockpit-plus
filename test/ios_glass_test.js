@@ -126,7 +126,7 @@ for(const [idx,theme] of ['day','night'].entries()){
  const t=r.layers.guidance_turn_card, lane=r.layers.cluster_cid_lane,speed=r.layers.speed;
  assert.strictEqual(t.cv.w,400);assert.strictEqual(t.cv.h,110);
  assert.strictEqual(lane.cv.w,t.cv.w);assert.strictEqual(lane.rect.y,t.rect.y+t.cv.h+2);
- assert.strictEqual(speed.cv.w,176);assert.strictEqual(speed.cv.h,132);
+ assert.strictEqual(speed.cv.w,196);assert.strictEqual(speed.cv.h,148);
  assert(at(t.cv,0,0)[3]===0);
  const pix=at(t.cv,30,50);
  assert(at(t.cv,200,106)[3]>0 && at(lane.cv,200,3)[3]>0,'plate bodies render cleanly');
@@ -147,7 +147,7 @@ for(const [idx,theme] of ['day','night'].entries()){
   nav.blit(scene,20-t.rect.x,12-t.rect.y);
   fs.writeFileSync(path.join(out,theme==='day'?'EricCockpit-Nav-Day.png':'EricCockpit-Nav-Night.png'),nav.png(2));
  }
- console.log('PASS '+theme+' actual render, 400px attached lane, 176x132 compact speed, auto day/night plates');
+ console.log('PASS '+theme+' actual render, 400px attached lane, 196x148 compact speed, auto day/night plates');
 }
 // Legacy persisted ios_glass must safely fall back to glass_light
 r.render(m,Object.assign({},cfg,{turnCardPlate:'ios_glass',etaPillPlate:'ios_glass',speedPlate:'ios_glass'}),3100);

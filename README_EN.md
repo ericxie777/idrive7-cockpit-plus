@@ -18,7 +18,7 @@ All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENS
 | --- | --- |
 | ![Day in-car photo](docs/images/eric/realcar-day.jpg) | ![Night in-car photo](docs/images/eric/realcar-night.jpg) |
 
-## Software-Rendered Visual Preview (`eric-v0.10.10-r9`)
+## Software-Rendered Visual Preview (`eric-v0.10.10-r10`)
 
 | Day FullView (Auto Light Plates + 1B Unified Speed Card + Option A Brake Bar + Borderless Junction) | Night FullView (Auto Dark Plates + 1B Unified Speed+Gear Card + Hidden Idle Brake Bar + Borderless Junction) |
 | --- | --- |
@@ -46,7 +46,7 @@ All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENS
    ![Navigation main card with 2 px attached lane sub-card (day auto light / night auto dark plates)](docs/images/eric/nav-lane-cards.png)
 
 5. **1B Unified Compact Rounded Speed Card & Option A Brake Force Bar**:
-   - Replaces legacy speed layouts with a compact rounded speed card matching the turn-card & junction-card design language (**`160×120` Small / `176×132` Standard default / `196×148` Large**).
+   - Replaces legacy speed layouts with a compact rounded speed card matching the turn-card & junction-card design language (**`176×132` Compact / `196×148` Standard default / `216×162` Large**), vertically centered as a unified 1B card at `cy = 364` to balance the right-side media widget.
    - **1B seamless `0 px` unified extension**: When 1–2 lines of below-speed telemetry (`77757 km` / `1850 RPM +0.40 BAR`) or below-speed gear (`D4`) are enabled, the card extends seamlessly downward at a `0 px` join with a subtle `1 px` hairline divider and auto-fit typography.
    - **Option A friction brake bar**: Replaces the 20-segment boxy bar and idle grey slots with a sleek continuous rounded amber→orange→red gradient bar (bright red on ABS) that stays completely hidden when off the brake and appears smoothly only while braking.
 
@@ -76,7 +76,7 @@ All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENS
 ## Releases & Versioning
 
 - Release tags follow `eric-vMAJOR.MINOR.PATCH-rREV` (starting at `r1` per upstream release).
-- MGU Store app versions encode as `MAJOR.MINOR.(PATCH*100+REV)` (`REV` 1–99). Current release: **`eric-v0.10.10-r9`** (MGU **`0.10.1009`**).
+- MGU Store app versions encode as `MAJOR.MINOR.(PATCH*100+REV)` (`REV` 1–99). Current release: **`eric-v0.10.10-r10`** (MGU **`0.10.1010`**).
 - Always install and verify while parked. See [Releases](https://github.com/ericxie777/idrive7-cockpit-plus/releases) for packages.
 
 Original author: Hyperionism (国境线). See [LICENSE](LICENSE) and [NOTICE](NOTICE).

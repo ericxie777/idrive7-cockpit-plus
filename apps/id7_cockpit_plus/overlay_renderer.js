@@ -655,9 +655,9 @@ function fillCustomRoundRect(cv, x, y, w, h, rTop, rBot, rgba) {
 }
 
 function speedCardDims(speedScale) {
-    if (speedScale === 'compact') return { w: 160, h: 120, r: 22 };
-    if (speedScale === 'large' || speedScale === 'xlarge') return { w: 196, h: 148, r: 26 };
-    return { w: 176, h: 132, r: 24 };
+    if (speedScale === 'compact') return { w: 176, h: 132, r: 24 };
+    if (speedScale === 'large' || speedScale === 'xlarge') return { w: 216, h: 162, r: 28 };
+    return { w: 196, h: 148, r: 26 };
 }
 
 function speedCircleDiameter(speedScale) {
@@ -4447,20 +4447,36 @@ class OverlayRenderer {
                 subBolt = false;
                 subCol = COL.softBlue;
             }
-            // Precompute circular speed overlay rect so below_speed can anchor cleanly below it without overlap
+            // Precompute compact rounded speed card rect so below_speed/gear can attach seamlessly
+            // and the combined 1B card stays vertically centered at cy=364 (matching Right Media midpoint 204..524)
             let spRect = null;
             let spDims = speedCardDims(s.speedScale);
             let spCustom = Boolean(layoutState && layoutState.customKeys && layoutState.customKeys.speed);
+            const willAttachBs1B = Boolean(showClusterSpeed && showBelowSpeed && speedPlate !== 'none');
+            const willAttachGear1B = Boolean(showClusterSpeed && !showBelowSpeed && useStandaloneGearBadge && speedPlate !== 'none' && gearNudgeX === 0 && gearNudgeY === 0);
+            let bs1bH = 0;
+            if (willAttachBs1B) {
+                const needSecondRow = Boolean(
+                    (showBsLine1 && showBsLine2) ||
+                    (showBsLine1 && !showBsLine2 && bsGearStr && belowSpeedLine1 !== 'power') ||
+                    (!showBsLine1 && showBsLine2 && bsGearStr && belowSpeedLine2 !== 'power')
+                );
+                bs1bH = needSecondRow ? 64 : 38;
+            } else if (willAttachGear1B) {
+                bs1bH = 38;
+            }
             if (showClusterSpeed || (preview === 'speed_overlay')) {
                 const spNx = clamp(Number(s.speedOverlayNudgeX) || 0, -300, 960);
                 const spNy = clamp(Number(s.speedOverlayNudgeY) || 0, -300, 220);
                 const spW = spDims.w;
                 const spH = spDims.h;
                 const spBaseCx = SPEED_BASE.x + Math.round(SPEED_BASE.w / 2);
-                const spBaseCy = SPEED_BASE.y + Math.round(SPEED_BASE.h / 2);
-                const spBaseY = (showBelowSpeed && !spCustom)
-                    ? Math.min(spBaseCy - Math.round(spH / 2), 458 - spH)
-                    : (spBaseCy - Math.round(spH / 2));
+                const spBaseCy = 364;
+                const spBaseY = (!spCustom && bs1bH > 0)
+                    ? Math.round(spBaseCy - (spH + bs1bH) / 2)
+                    : ((showBelowSpeed && !spCustom)
+                        ? Math.min(spBaseCy - Math.round(spH / 2), 458 - spH)
+                        : (spBaseCy - Math.round(spH / 2)));
                 const spScaledBase = {
                     x: spBaseCx - Math.round(spW / 2),
                     y: spBaseY,
@@ -4470,27 +4486,21 @@ class OverlayRenderer {
                 spRect = resolveWidgetRect(layoutState, 'speed', spScaledBase, cx + spNx, cy + spNy, {
                     minX: 140, maxX: 1780 - spScaledBase.w, minY: 40, maxY: 600 - spScaledBase.h,
                 });
-                if (mClusterMode && spRect.y + spRect.h > M_SAFE_BOTTOM) {
-                    spRect.y = Math.max(40, M_SAFE_BOTTOM - spRect.h);
+                if (mClusterMode && spRect.y + spRect.h + bs1bH > M_SAFE_BOTTOM) {
+                    spRect.y = Math.max(40, M_SAFE_BOTTOM - spRect.h - bs1bH);
                 }
             }
-            const attachBs1B = Boolean(showClusterSpeed && spRect && showBelowSpeed && speedPlate !== 'none');
-            const attachGear1B = Boolean(showClusterSpeed && spRect && !showBelowSpeed && useStandaloneGearBadge && speedPlate !== 'none' && gearNudgeX === 0 && gearNudgeY === 0);
+            const attachBs1B = Boolean(willAttachBs1B && spRect);
+            const attachGear1B = Boolean(willAttachGear1B && spRect);
             if (showBelowSpeed) {
                 const bsUnderSpeed = Boolean(showClusterSpeed && spRect);
                 let bsRect;
                 if (attachBs1B) {
-                    const needSecondRow = Boolean(
-                        (showBsLine1 && showBsLine2) ||
-                        (showBsLine1 && !showBsLine2 && bsGearStr && belowSpeedLine1 !== 'power') ||
-                        (!showBsLine1 && showBsLine2 && bsGearStr && belowSpeedLine2 !== 'power')
-                    );
-                    const bsH = needSecondRow ? 64 : 38;
                     bsRect = {
                         x: spRect.x,
                         y: spRect.y + spRect.h,
                         w: spRect.w,
-                        h: bsH,
+                        h: bs1bH,
                     };
                 } else if (bsUnderSpeed) {
                     const bsW = 260;
@@ -4597,7 +4607,7 @@ class OverlayRenderer {
                 this._setVisible('below_speed', false);
             }
 
-            // 1a2. Compact Rounded Digital Speed Card (160×120 / 176×132 / 196×148; 1B unified extension with below-speed/gear)
+            // 1a2. Compact Rounded Digital Speed Card (176×132 / 196×148 / 216×162; 1B unified extension with below-speed/gear)
             if (showClusterSpeed || (preview === 'speed_overlay')) {
                 const spdFmt = showClusterSpeed
                     ? this._formatPanelSpeed(t.speedKmh, units, s.speedDisplayOffset, now)
@@ -5183,7 +5193,7 @@ class OverlayRenderer {
                     const dispMedia = this._resolveMediaDisplayTitle(media, now);
                     const tElapsed = dispMedia ? Math.max(0, now - (dispMedia.dispSinceMs || dispMedia.titleSinceMs || dispMedia.trackSinceMs || 0)) : 0;
                     const titleMaxW = hasAlbumLine ? 390 : 392;
-                    const titleBaseY = hasAlbumLine ? 316 : 324;
+                    const titleBaseY = hasAlbumLine ? 326 : 342;
                     const titleInfo = (dispMedia && dispMedia.active && dispMedia.title)
                         ? computeTitleMarquee(lRw.cv, dispMedia.title, titleMaxW, hasAlbumLine ? [33, 30, 28] : [38, 35, 32], hasAlbumLine ? 28 : 32, tElapsed)
                         : null;
@@ -6752,7 +6762,7 @@ class OverlayRenderer {
             paintRadialGlow(
                 lBg.cv,
                 Math.round(220 * sx),
-                Math.round((98 + Math.round(COVER_SIDE / 2)) * sy),
+                Math.round((116 + Math.round(COVER_SIDE / 2)) * sy),
                 Math.round(138 * sx),
                 spec.isIce ? [255, 130, 38] : [56, 178, 246],
                 spec.hasMedia ? 38 : 24
@@ -6774,13 +6784,13 @@ class OverlayRenderer {
         const offX = typeof o.offX === 'number' ? o.offX : 0;
         const offY = typeof o.offY === 'number' ? o.offY : 0;
         const drawMediaTxt = drawTextBoldShadow;
-        const coverSide = COVER_SIDE; // 176
-        const coverX = 132 - offX; // world x = rwRect.x + 132
-        const coverY = 98 - offY;  // world y = rwRect.y + 98
-        const fgCx = coverX + Math.round(coverSide / 2); // 220 - offX
-
         const hasMedia = Boolean(media && media.active && media.title);
         const showAlbum = Boolean(o.showAlbum && hasMedia && media.album);
+        const mediaShiftY = showAlbum ? 10 : 18;
+        const coverSide = COVER_SIDE; // 176
+        const coverX = 132 - offX; // world x = rwRect.x + 132
+        const coverY = (98 + mediaShiftY) - offY;  // world y = rwRect.y + 116 (108 w/ album)
+        const fgCx = coverX + Math.round(coverSide / 2); // 220 - offX
         const cover = hasMedia ? media.cover : null;
 
         if (cover && cover.d && cover.w === coverSide && cover.h === coverSide) {
@@ -6817,14 +6827,14 @@ class OverlayRenderer {
         if (!hasMedia) {
             this._mediaTitleBg = null;
             this._mediaFooterBg = null;
-            drawMediaTxt(cv, tr('No Media Playing'), fgCx, 338 - offY, 30, VITAL_WHITE, { font: 'map_semibold', align: 'center' });
-            drawMediaTxt(cv, tr('Press BC for Trip Info'), fgCx, 376 - offY, 21, VITAL_WHITE, { font: 'map_medium', align: 'center' });
+            drawMediaTxt(cv, tr('No Media Playing'), fgCx, (338 + mediaShiftY) - offY, 30, VITAL_WHITE, { font: 'map_semibold', align: 'center' });
+            drawMediaTxt(cv, tr('Press BC for Trip Info'), fgCx, (376 + mediaShiftY) - offY, 21, VITAL_WHITE, { font: 'map_medium', align: 'center' });
             return;
         }
 
         const titleSizes = showAlbum ? [33, 30, 28] : [38, 35, 32];
         const titleMaxW = showAlbum ? 390 : 392;
-        const titleBaseY = (showAlbum ? 316 : 324) - offY;
+        const titleBaseY = (showAlbum ? 326 : 342) - offY;
         const tInfo = titleInfoPre || computeTitleMarquee(cv, media.title, titleMaxW, titleSizes, titleSizes[titleSizes.length - 1], 0);
         if (!o.skipTitle && o.staticKey && tInfo && tInfo.scrolling) {
             const bx0 = Math.max(0, fgCx - Math.round((titleMaxW + 8) / 2));
@@ -6853,13 +6863,13 @@ class OverlayRenderer {
         const subRaw = media.artist || media.source || '';
         if (subRaw) {
             const aFit = fitTextLine(cv, subRaw, showAlbum ? 384 : 388, showAlbum ? [25, 23, 21] : [30, 27, 24], 'map_medium');
-            drawMediaTxt(cv, aFit.text, fgCx, (showAlbum ? 350 : 366) - offY, aFit.size, VITAL_WHITE, { font: 'map_medium', align: 'center' });
+            drawMediaTxt(cv, aFit.text, fgCx, (showAlbum ? 360 : 384) - offY, aFit.size, VITAL_WHITE, { font: 'map_medium', align: 'center' });
         }
 
         if (showAlbum) {
             const alFit = fitTextLine(cv, media.album, 376, [21, 19, 18], 'map_medium');
             if (alFit.text) {
-                drawMediaTxt(cv, alFit.text, fgCx, 380 - offY, alFit.size, VITAL_WHITE, { font: 'map_medium', align: 'center' });
+                drawMediaTxt(cv, alFit.text, fgCx, 390 - offY, alFit.size, VITAL_WHITE, { font: 'map_medium', align: 'center' });
             }
         }
 
@@ -6873,9 +6883,9 @@ class OverlayRenderer {
 
         if (o.staticKey) {
             const fx0 = Math.max(0, barX0 - 10);
-            const fy0 = Math.max(0, 388 - offY);
+            const fy0 = Math.max(0, 394 - offY);
             const fw = Math.min(cv.w - fx0, barW + 20);
-            const fh = Math.min(cv.h - fy0, 54);
+            const fh = Math.min(cv.h - fy0, 48);
             const needBytes = fw * fh * 4;
             if (!this._mediaFooterBgBuf || this._mediaFooterBgBuf.length !== needBytes) {
                 this._mediaFooterBgBuf = new Uint8Array(needBytes);
@@ -7087,7 +7097,7 @@ class OverlayRenderer {
             this._lastMediaFooterKey = keys.footerKey;
             // Upload countdown text band and progress bar band independently,
             // each tight-cropped by _uploadRect so short titles send only changed digits/slivers.
-            const textH = Math.min(fbg.h, 34);
+            const textH = Math.min(fbg.h, Math.max(1, fbg.barY - fbg.y0 - 2));
             if (!skipRemainText) {
                 this._uploadRect('rw_media', { x: fbg.x0, y: fbg.y0, w: fbg.w, h: textH });
             }
@@ -7147,7 +7157,7 @@ class OverlayRenderer {
         const isIce = Boolean(ctx.isIce);
         const tElapsed = media ? Math.max(0, now - (media.dispSinceMs || media.titleSinceMs || media.trackSinceMs || 0)) : 0;
         const titleMaxW = hasAlbumLine ? 390 : 392;
-        const titleBaseY = hasAlbumLine ? 316 : 324;
+        const titleBaseY = hasAlbumLine ? 326 : 342;
         const titleInfo = (media && media.active && media.title)
             ? computeTitleMarquee(lRw.cv, media.title, titleMaxW, hasAlbumLine ? [33, 30, 28] : [38, 35, 32], hasAlbumLine ? 28 : 32, tElapsed)
             : null;

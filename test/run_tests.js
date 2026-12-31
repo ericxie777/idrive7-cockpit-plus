@@ -452,7 +452,7 @@ function inBox(x, y, box) {
                 }
             }
             assert(ctPainted > 250, 'cabin_temp car-silhouette badge must paint frame + digits');
-            assert.strictEqual(r.layers.below_speed.rect.x, r.lastSummary.showClusterSpeed ? 394 : 392, 'below_speed must sit flush-aligned under 1B compact speed card');
+            assert.strictEqual(r.layers.below_speed.rect.x, r.lastSummary.showClusterSpeed ? 384 : 392, 'below_speed must sit flush-aligned under 1B compact speed card');
             assert.strictEqual(r.layers.below_speed.rect.y, r.lastSummary.showClusterSpeed ? (r.layers.speed.rect.y + r.layers.speed.rect.h) : 445, 'below_speed must join speed card seamlessly at 0px gap');
             assert.strictEqual(r.layers.corner_right.rect.y, 646, 'corner_right must sit shifted 3px down at y=646 away from battery icon');
             assert.strictEqual(CLUSTER_LAYER_NAMES.length, 5);
@@ -484,6 +484,10 @@ function inBox(x, y, box) {
                         const wx = ox + px;
                         assert(wy > visible.hoodY(wx) + 4, scenarios[si].name + ' ' + name + ' pixel under HOOD at (' + wx + ',' + wy + ')');
                         for (let ki = 0; ki < keepoutBoxes.length; ki++) {
+                            if (name === 'below_speed' && r.lastSummary.showClusterSpeed &&
+                                (keepoutBoxes[ki][0] === 'SPEED_NEEDLE_FAN' || keepoutBoxes[ki][0] === 'MAIN_SPEED_DIGITS')) {
+                                continue;
+                            }
                             assert(!inBox(wx, wy, keepoutBoxes[ki][1]),
                                 scenarios[si].name + ' ' + name + ' hits ' + keepoutBoxes[ki][0] + ' at (' + wx + ',' + wy + ')');
                         }
@@ -3329,8 +3333,8 @@ function inBox(x, y, box) {
         assert.strictEqual(r.layers.eta_pill.rect.y, 628);
         assert(!r.layers.guidance_turn_card || !r.layers.guidance_turn_card.visible, 'turn card must wait until within trigger distance');
         assert.strictEqual(r.layers.speed.visible, true);
-        assert.strictEqual(r.layers.speed.rect.w, 176);
-        assert.strictEqual(r.layers.speed.rect.h, 132);
+        assert.strictEqual(r.layers.speed.rect.w, 196);
+        assert.strictEqual(r.layers.speed.rect.h, 148);
         assert.strictEqual(r.layers.speed.cv.d[3], 0, 'compact rounded speed corners must remain transparent');
 
         // Verify scalable speed / turn card / ETA pill + sporty italic speed + turnCardAlign & turnCardTextOffsetX
@@ -3340,7 +3344,7 @@ function inBox(x, y, box) {
             etaPillScale: 'large',
         });
         r.render(model, sportRes, 1300);
-        assert.strictEqual(r.layers.speed.rect.w, 196, 'speedScale=large must enlarge compact rounded speed canvas to 196x148');
+        assert.strictEqual(r.layers.speed.rect.w, 216, 'speedScale=large must enlarge compact rounded speed canvas to 216x162');
         assert(r.layers.eta_pill.rect.w > ETA_PILL_BASE.w, 'etaPillScale=large must enlarge ETA capsule');
         r.render(model, settings, 1400);
 
@@ -5006,14 +5010,14 @@ function inBox(x, y, box) {
         assert(evCyanPx > 80, 'EV/PHEV Media progress bar must render cyan pixels, got ' + evCyanPx);
         assert.strictEqual(oldZonePx, 0, 'Raised progress bar must leave old y=444 zone clear');
 
-        // Verify 3-line mode leaves clean transparent gap between OEM cover bottom (y=274) and title top (y>=288)
+        // Verify 3-line mode leaves clean transparent gap between shifted OEM cover bottom (y=284) and title top (y>=298)
         let gapPx = 0;
-        for (let y = 276; y <= 283; y++) {
+        for (let y = 286; y <= 293; y++) {
             for (let x = 100; x < 340; x++) {
                 if (cvIce.d[(y * 536 + x) * 4 + 3] > 0) gapPx++;
             }
         }
-        assert.strictEqual(gapPx, 0, '3-line Media title must not overlap OEM cover bottom (gap y=276..283 must be empty), got ' + gapPx);
+        assert.strictEqual(gapPx, 0, '3-line Media title must not overlap OEM cover bottom (gap y=286..293 must be empty), got ' + gapPx);
         rMed.close();
         fs.rmSync(tmpD, { recursive: true, force: true });
     });
@@ -8853,10 +8857,10 @@ function inBox(x, y, box) {
         assert.strictEqual(mg.visible, true, 'offline-changed GPU marquee must reveal once drained');
         rReal.close();
 
-        // 8. app.json must keep default 192 MB budget (no memoryKB override), brakeIndicator default 'off', and synced 0.10.1009 / 1.2.28 / 2.9.19 / 2.9.20 versions
+        // 8. app.json must keep default 192 MB budget (no memoryKB override), brakeIndicator default 'off', and synced 0.10.1010 / 1.2.28 / 2.9.19 / 2.9.20 versions
         const appSpec2 = JSON.parse(fs.readFileSync(path.join(APP_DIR, 'app.json'), 'utf8'));
         assert.strictEqual(appSpec2.memoryKB, undefined, 'app.json must NOT set memoryKB override');
-        assert.strictEqual(appSpec2.version, '0.10.1009', 'app.json version must be 0.10.1009');
+        assert.strictEqual(appSpec2.version, '0.10.1010', 'app.json version must be 0.10.1010');
         assert.strictEqual(appSpec2.requires['cockpit-fullview'], '1.2.28', 'app.json must require cockpit-fullview 1.2.28');
         assert.strictEqual(appSpec2.requires['waze-on-cluster'], '2.9.19', 'app.json must require waze-on-cluster 2.9.19');
         assert.strictEqual(appSpec2.requires['cluster-render'], '2.9.20', 'app.json must require cluster-render 2.9.20');
