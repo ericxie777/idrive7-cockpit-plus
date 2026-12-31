@@ -8,33 +8,53 @@ All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENS
 
 ## Visual Preview
 
-| Day FullView (8 px Metallic Bezel + Circle Speed + Clear Plates) | Night FullView (8 px Metallic Bezel + Circle Speed + Clear Plates) |
+| Day FullView (C∞ 1:1 BMW Optical Light-Pipe Bezel + Circle Speed + Centered Gear + Borderless Junction) | Night FullView (C∞ 1:1 BMW Optical Light-Pipe Bezel + Circle Speed + Centered Below-Speed + Borderless Junction) |
 | --- | --- |
 | ![Day FullView preview](docs/images/eric/fullview-day.png) | ![Night FullView preview](docs/images/eric/fullview-night.png) |
 
-![Minimal circular digital speed card: 160 / 180 / 200 px sizes and plate opacities](docs/images/eric/circle-speed-sizes.png)
+*All preview images below are software-rendered directly by the project's actual rendering code with simulated map and guidance data (not in-car photographs); in-car layering and OEM safety yield behavior must always be verified in-vehicle.*
 
-![Navigation main card with 2 px attached lane sub-card (day / night clear borderless plates)](docs/images/eric/nav-lane-cards.png)
-
-*Software-rendered previews generated directly by the project's rendering code with simulated map and guidance data; not in-car photographs.*
-
-## Key Modifications Over Upstream Hyperionism v0.10.10
+## Complete Modifications Over Upstream Hyperionism v0.10.10
 
 1. **Expanded G06 FullView Map & C∞ Smooth 1:1 BMW Optical Light-Pipe Bezel (`cluster-render 2.9.20`)**:
-   - 4-segment analytical BMW CAD contour (`mask_mode=4`, fitted to 12-point `CAL1` G06 calibration photos at `1.17 px` RMS) expanding map coverage cleanly over the OEM inner gauge ring and outer white bezel using an exact `13:12` isotropic host `(76, 26, 1768, 624)`.
-   - Continuous 8 px brushed metallic silver ring rendered directly in GLSL with 3D specular ridge and perimeter sheen, seamlessly closed at top and bottom with zero extra RAM/IPC overhead and strict `GEAR_WIN` (`y >= 646`) zero-pixel clearance (`wy <= 645.7`).
-   - Provides 4 selectable map display modes: **Expanded FullView + Metallic Bezel (default, `mask_mode=4`)**, **Classic FullView Map (`mask_mode=1`)**, **Center Small Map**, and **Pure Stock Map**.
-   - Adds `host_mask_bezel=1` capability negotiation and fail-closed refusal falling back to `native` if mask shaders are unavailable; removes legacy map feather menu controls.
-2. **Minimal Circular Digital Speed Card**:
-   - Replaces the legacy rectangular speed box with a clean circular speed card showing only enlarged speed digits and unit (`km/h`), selectable in **`160 px (Small)` / `180 px (Standard, default)` / `200 px (Large)`**.
-   - Removes the redundant `Speed font style` menu item.
-3. **Clear Borderless Card Plates & Harmonized Navigation UI**:
-   - Removes borders, top white-fog sheen, and outer shadow stacks from all translucent plate options (`glass_light`, `glass_frost`, `glass`, `outline_only`) for crystal-clear pure-black tints on both day and night maps.
-   - Centered `400×110` turn card with an attached `400×44` native-first lane sub-card (`2 px` gap), unified turn/lane arrows, whitespace-only centered ETA pill, and unified map typography.
-   - Adaptive CarPlay Split-Screen (Dashboard) 2D/3D junction extraction (`cockpit-fullview 1.2.27`) with dynamic four-edge margin trimming for HUD and Right-BC display.
-4. **Upstream Component Reuse**:
-   - Only modified `cluster-render` (`2.9.20`) and `cockpit-fullview` (`1.2.27`) are bumped and built in CI.
-   - `waze-on-cluster 2.9.19` and `robertn_waze_cluster 0.7.1` remain unchanged and reused from upstream `v0.10.10`.
+   - **C∞ two-piece 5th-order polynomial SDF (`mask_mode=4`)**: Fitted to 12-point `CAL1` G06 homography calibration and pixel-traced OEM bezel centerline (`0.485 px` normal RMS, zero polygonal facets), using host rect `(72, 22, 1776, 632)` (`y <= 654`, keeping bottom gear/temperature regions untouched).
+   - **BMW Optical Light-Pipe cold-white bezel + black outer skirt**: Rendered directly in GLSL with a `5.5 px` pure cold-white core (`RGB(0.957, 0.976, 1.0)`), soft optical edge glow, and `5 px` pure-black outer skirt that cleanly masks any OEM white ring bleed at zero extra RAM/IPC cost.
+   - **4 selectable map host modes**: **Expanded FullView + Optical Light-Pipe Bezel (default, `mask_mode=4`)**, **Classic FullView Map (`mask_mode=1`)**, **Center Small Map**, and **Pure Stock Map**.
+   - **Fail-closed capability negotiation**: Adds `host_mask_bezel=1` negotiation, automatically falling back to `native` if mask shaders fail or mismatch.
+2. **Unified Typography & Chinese Distance Unit Localization**:
+   - Adds `map_semibold` (`0.009`) and `map_medium` (`0.004`) vector families with CJK fallback in `bmw_font.js`, unified across speed, below-speed vitals, gear badge, corner metrics, turn card, ETA pill, and media cards.
+   - Localizes Chinese navigation distance units (`米 / 公里 / 英里 / 码 / 英尺`; Traditional `公尺 / 碼`) across cluster guidance, ETA pill, and HUD.
+3. **High-Contrast Palette & Clear Borderless Plates**:
+   - Refactors `paintNaturalGlassPlate` (`inset = 0`) to remove all borders, top white-fog sheen (`sheenPeak`), and outer shadow stacks across all plate options (`glass_light`, `glass_frost`, `glass`, `outline_only`), leaving 5 clean pure-black translucent levels.
+   - Introduces `VITAL_WHITE = '#ffffff'` for crisp white cluster vitals/gear/media text while preserving warning red/amber and EV cyan semantics; sets `LANE_UNDERLINE` to crisp white and adapts media progress bar styling for ICE vehicles.
+4. **Navigation Main/Sub Cards, Bold Geometric Arrows & Centered ETA**:
+   - Unifies turn-card and compact lane-card arrows with bold geometric paths (`drawPanelDirection` / `panelArrowPath` / `panelPolygon` / `panelBold` roundabout).
+   - Centered `400×110` turn card with a true **`2 px` gap** attached `400×44` native-first lane sub-card (Amap vision fallback) and whitespace-only centered ETA pill (no `·` / `|` separators).
+
+   ![Navigation main card with 2 px attached lane sub-card (day / night clear borderless plates)](docs/images/eric/nav-lane-cards.png)
+
+5. **Minimal Circular Speed Card, Below-Speed & Centered Gear Badge**:
+   - Replaces the legacy rectangular speed box with a minimal circular digital speed card (`160 px` / `180 px` default / `200 px`).
+   - Centers two-line `below_speed` (`260 px` wide, `+8 px` below circle, `y <= 534` clear of `TRAFFIC_LIGHT_SIGN` `y = 536`) eliminating 5–6 digit odometer clipping in GPU/CPU paths.
+   - Centers standalone `gear_badge` (`D2`) horizontally to the circular speed card at `+8 px` below the circle.
+
+   ![Minimal circular digital speed card: 160 / 180 / 200 px sizes and plate opacities](docs/images/eric/circle-speed-sizes.png)
+
+   ![Circular speed card with centered gear badge (D2) and centered 2-line below-speed telemetry](docs/images/eric/speed-below-gear.png)
+
+6. **Borderless Right-BC Junction Card & Media Backdrop Lock**:
+   - `_paintRightJunction` removes outer/inner borders in favor of sub-pixel anti-aliased borderless rounded corners (`r = 18 px`).
+   - Forces `mediaBackdrop` OFF and greys out/locks the menu toggle whenever `mapHostMode === 'fullview_dials'`.
+
+   ![CarPlay split-screen extracted 3D junction rendered with borderless r=18 rounded corners](docs/images/eric/junction-borderless.png)
+
+7. **CarPlay Split-Screen (Dashboard) Vision & Day/Night Detection (`cockpit-fullview 1.2.27`)**:
+   - Adds `findAdaptiveJunctionInDashboardCard()` using two-tone header+body sampling and four-edge dynamic trimming to extract 2D/3D junctions from CarPlay Dashboard cards for HUD and Right-BC display.
+   - Adds `classifyMapTheme()` with 3-second debounced day/night map theme classification.
+8. **Menu Cleanup, Upstream Component Reuse & CI Automation**:
+   - Removes redundant menu items (`speedFontStyle`, `mapBezelFeather*`, `turnCardAlign`, `clusterCidLaneScale`).
+   - Reuses unmodified upstream `v0.10.10` packages (`waze-on-cluster 2.9.19`, `robertn_waze_cluster 0.7.1`) via `release/reuse_upstream.py`; only modified `cluster-render` (`2.9.20`) and `cockpit-fullview` (`1.2.27`) are built in CI.
+   - Adds `eric-check.yml` (automated unit/syntax checks) and daily `upstream-sync.yml` (upstream release tracking).
 
 ## Releases & Versioning
 
