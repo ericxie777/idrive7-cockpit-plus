@@ -582,6 +582,38 @@ function plateRgbaOf(style, theme) {
     return isLight ? [255, 255, 255, a] : [0, 0, 0, a];
 }
 
+function drawTaperedDivider(cv, isLight) {
+    const padX = Math.max(6, Math.round(cv.w * 0.04));
+    const x0 = padX;
+    const x1 = cv.w - padX;
+    const span = x1 - x0;
+    if (span <= 8) return;
+    const rgb = isLight ? [20, 28, 40] : [235, 242, 255];
+    const peakA = isLight ? 115 : 142;
+    const maxHalfH = 1.45; // ~2.9px thick at center, tapering cleanly to 0 at both ends
+    const cy = 1.5;
+    const d = cv.d;
+    for (let px = x0; px < x1; px++) {
+        const u = (px - x0 + 0.5) / span; // 0..1
+        const env = Math.sin(Math.PI * u); // 0 -> 1 -> 0
+        const halfH = maxHalfH * Math.pow(env, 1.35);
+        const aCol = peakA * Math.pow(env, 0.90);
+        for (let py = 0; py <= 3 && py < cv.h; py++) {
+            const dist = Math.abs((py + 0.5) - cy);
+            if (dist >= halfH + 0.5) continue;
+            const cov = dist <= halfH - 0.5 ? 1 : (halfH + 0.5 - dist);
+            const a = Math.round(aCol * cov);
+            if (a <= 0) continue;
+            const o = (py * cv.w + px) * 4;
+            const sa = a / 255, inv = 1 - sa;
+            d[o]     = Math.round(rgb[0] * sa + d[o]     * inv);
+            d[o + 1] = Math.round(rgb[1] * sa + d[o + 1] * inv);
+            d[o + 2] = Math.round(rgb[2] * sa + d[o + 2] * inv);
+            d[o + 3] = Math.min(255, Math.round(a + d[o + 3] * inv));
+        }
+    }
+}
+
 function fillCustomRoundRect(cv, x, y, w, h, rTop, rBot, rgba) {
     const a0 = rgba[3];
     if (a0 <= 0 || w <= 0 || h <= 0) return;
@@ -4385,6 +4417,20 @@ class OverlayRenderer {
                 hero = { value: odo.value, unit: odo.unit, bolt: false };
                 heroCol = COL.white;
                 heroUnitCol = COL.softBlue;
+            } else if (belowSpeedLine1 === 'power') {
+                if (profile.isEv) {
+                    const pFmt = formatPowerKw(t.hvKw);
+                    hero = { value: pFmt.text, unit: '', bolt: Boolean(pFmt.charging) };
+                    heroCol = (t.hvKw !== null && t.hvKw > 55) ? COL.amber : COL.cyan;
+                    heroUnitCol = heroCol;
+                } else {
+                    const rpmLive = (typeof t.rpm === 'number' && isFinite(t.rpm) && t.rpm > 0) ? Math.round(t.rpm) : null;
+                    const rpmStr = rpmLive !== null ? String(rpmLive) : '--';
+                    const warnCeil = Boolean(profile.isCold && profile.coldCeilingRpm && rpmLive !== null && rpmLive >= Math.round(profile.coldCeilingRpm));
+                    hero = { value: rpmStr, unit: 'RPM', bolt: false };
+                    heroCol = warnCeil ? COL.amber : COL.white;
+                    heroUnitCol = COL.softBlue;
+                }
             }
             if (belowSpeedLine2 === 'odometer') {
                 const odo = formatOdometer(t.odoKm, units);
@@ -4425,7 +4471,12 @@ class OverlayRenderer {
                 const bsUnderSpeed = Boolean(showClusterSpeed && spRect);
                 let bsRect;
                 if (attachBs1B) {
-                    const bsH = (showBsLine1 && showBsLine2) ? 64 : 38;
+                    const needSecondRow = Boolean(
+                        (showBsLine1 && showBsLine2) ||
+                        (showBsLine1 && !showBsLine2 && bsGearStr && belowSpeedLine1 !== 'power') ||
+                        (!showBsLine1 && showBsLine2 && bsGearStr && belowSpeedLine2 !== 'power')
+                    );
+                    const bsH = needSecondRow ? 64 : 38;
                     bsRect = {
                         x: spRect.x,
                         y: spRect.y + spRect.h,
@@ -4525,7 +4576,7 @@ class OverlayRenderer {
                         lBs.cv, bsHero, heroCol, heroUnitCol, bsSub, subCol, subBolt, bsGearStr, reserveGear,
                         bsUnderSpeed ? null : 108, showBsLine1, showBsLine2,
                         attachBs1B ? speedPlate : belowSpeedPlate,
-                        attachBs1B ? { unifiedAttach: true, theme: cardTheme, radius: spDims.r } : null
+                        attachBs1B ? { unifiedAttach: true, theme: cardTheme, radius: spDims.r, line1Mode: belowSpeedLine1, line2Mode: belowSpeedLine2 } : null
                     );
                     this._setVisible('below_speed', true);
                     this._upload('below_speed');
@@ -4826,8 +4877,7 @@ class OverlayRenderer {
                             lGb.cv.clear(COL.clear);
                             if (attachGear1B) {
                                 paintNaturalGlassPlate(lGb.cv, spDims.r, { style: speedPlate, theme: cardTheme, flatTop: true });
-                                const divCol = cardTheme === 'light' ? [20, 28, 40, 32] : [255, 255, 255, 36];
-                                lGb.cv.fillRect(20, 0, Math.max(8, lGb.cv.w - 40), 1, divCol);
+                                drawTaperedDivider(lGb.cv, cardTheme === 'light');
                                 const gInk = cardTheme === 'light' ? '#141c28' : VITAL_WHITE;
                                 drawTextClean(lGb.cv, dGearText, Math.round(lGb.cv.w / 2), 27, 22, gInk, { font: 'map_semibold', align: 'center' });
                             } else {
@@ -6154,8 +6204,7 @@ class OverlayRenderer {
         const isLight = Boolean(unified && attachOpts.theme === 'light');
         if (unified) {
             paintNaturalGlassPlate(cv, attachOpts.radius || 24, { style, theme: attachOpts.theme, flatTop: true });
-            const divCol = isLight ? [20, 28, 40, 32] : [255, 255, 255, 36];
-            cv.fillRect(20, 0, Math.max(8, cv.w - 40), 1, divCol);
+            drawTaperedDivider(cv, isLight);
         } else if (style !== 'none') {
             paintNaturalGlassPlate(cv, 14, { style });
         }
@@ -6163,27 +6212,82 @@ class OverlayRenderer {
             const drawL1 = showLine1 !== false;
             const drawL2 = showLine2 !== false;
             const priInk = isLight ? '#141c28' : VITAL_WHITE;
-            const secInk = isLight ? '#424e60' : '#d7e0ec';
+            const secInk = isLight ? '#424e60' : '#cdd6e4';
             const keepWarn = (c) => (c === COL.amber || c === COL.red || c === COL.cyan) ? c : null;
             const l1Ink = keepWarn(heroCol) || priInk;
-            const l2Ink = keepWarn(subCol) || secInk;
+            const l2Ink = keepWarn(subCol) || priInk;
             const cx = Math.round(cv.w / 2);
-            const maxW = Math.max(48, cv.w - 18);
+            const maxW = Math.max(48, cv.w - 16);
             const l1Str = [String(hero && hero.value || ''), String(hero && hero.unit || '')].filter(Boolean).join(' ').trim();
             const l2Str = String(subText || '').trim();
+            const l1IsPower = Boolean(attachOpts && attachOpts.line1Mode === 'power');
+            const l2IsPower = Boolean(attachOpts && attachOpts.line2Mode === 'power');
+            const gStr = String(gearStr || '').trim();
+
+            // R1 styled row: bold prominent RPM digits + subtle small 'RPM' + optional bold '· D2'
+            const drawUnifiedRow = (rawStr, inlineGear, baseY, numInk) => {
+                const s = String(rawStr || '').trim();
+                const rpmMatch = /^(\d+|--)\s*(?:\/\s*\d+\s*)?RPM(?:\s+(.*))?$/i.exec(s);
+                if (rpmMatch) {
+                    const rpmNum = rpmMatch[1];
+                    const tail = (!inlineGear && rpmMatch[2]) ? String(rpmMatch[2]).trim() : '';
+                    const scales = [1.0, 0.9, 0.8];
+                    for (let si = 0; si < scales.length; si++) {
+                        const sc = scales[si];
+                        const szNum = Math.round(20 * sc);
+                        const szUnit = Math.round(12 * sc);
+                        const szSep = Math.round(16 * sc);
+                        const szGear = Math.round(19 * sc);
+                        const szTail = Math.round(13 * sc);
+                        const wNum = cv.textWidth(rpmNum, szNum, { font: 'map_semibold', literal: true });
+                        const wUnit = cv.textWidth(' RPM', szUnit, { font: 'map_medium', literal: true });
+                        const wSep = (inlineGear || tail) ? cv.textWidth(inlineGear ? ' · ' : '  ', szSep, { font: 'map_medium', literal: true }) : 0;
+                        const wGear = inlineGear ? cv.textWidth(inlineGear, szGear, { font: 'map_semibold', literal: true }) : 0;
+                        const wTail = tail ? cv.textWidth(tail, szTail, { font: 'map_medium', literal: true }) : 0;
+                        const tot = wNum + wUnit + wSep + wGear + wTail;
+                        if (tot <= maxW || si === scales.length - 1) {
+                            let x = Math.round(cx - tot / 2);
+                            drawTextClean(cv, rpmNum, x, baseY, szNum, numInk, { font: 'map_semibold', align: 'left' }); x += wNum;
+                            drawTextClean(cv, ' RPM', x, baseY, szUnit, secInk, { font: 'map_medium', align: 'left' }); x += wUnit;
+                            if (inlineGear) {
+                                drawTextClean(cv, ' · ', x, baseY, szSep, secInk, { font: 'map_medium', align: 'left' }); x += wSep;
+                                drawTextClean(cv, inlineGear, x, baseY, szGear, priInk, { font: 'map_semibold', align: 'left' });
+                            } else if (tail) {
+                                drawTextClean(cv, '  ', x, baseY, szSep, secInk, { font: 'map_medium', align: 'left' }); x += wSep;
+                                drawTextClean(cv, tail, x, baseY, szTail, secInk, { font: 'map_medium', align: 'left' });
+                            }
+                            return;
+                        }
+                    }
+                    return;
+                }
+                const combined = inlineGear ? (s ? (s + ' · ' + inlineGear) : inlineGear) : s;
+                if (!combined) return;
+                const fit = fitTextLine(cv, combined, maxW, [20, 18, 16, 14, 13], 'map_semibold');
+                drawTextClean(cv, fit.text, cx, baseY, fit.size, numInk, { font: 'map_semibold', align: 'center' });
+            };
+
             if (drawL1 && drawL2) {
-                const f1 = fitTextLine(cv, l1Str, maxW, [22, 20, 18, 16, 14], 'map_semibold');
-                const f2 = fitTextLine(cv, l2Str, maxW, [18, 16, 14, 13], 'map_medium');
-                drawTextClean(cv, f1.text, cx, 26, f1.size, l1Ink, { font: 'map_semibold', align: 'center' });
-                if (f2.text) drawTextClean(cv, f2.text, cx, 50, f2.size, l2Ink, { font: 'map_medium', align: 'center' });
+                const gearOn1 = Boolean(gStr && l1IsPower && !l2IsPower);
+                const gearOn2 = Boolean(gStr && !gearOn1);
+                drawUnifiedRow(l1Str, gearOn1 ? gStr : '', 26, l1Ink);
+                drawUnifiedRow(l2Str, gearOn2 ? gStr : '', 51, l2Ink);
             } else if (drawL1) {
-                const f1 = fitTextLine(cv, l1Str, maxW, [22, 20, 18, 16, 14], 'map_semibold');
-                drawTextClean(cv, f1.text, cx, 26, f1.size, l1Ink, { font: 'map_semibold', align: 'center' });
+                if (gStr && l1IsPower) {
+                    drawUnifiedRow(l1Str, gStr, 26, l1Ink);
+                } else {
+                    drawUnifiedRow(l1Str, '', 26, l1Ink);
+                    if (gStr) drawTextClean(cv, gStr, cx, 51, 20, priInk, { font: 'map_semibold', align: 'center' });
+                }
             } else if (drawL2 && l2Str) {
-                const f2 = fitTextLine(cv, l2Str, maxW, [20, 18, 16, 14], 'map_semibold');
-                drawTextClean(cv, f2.text, cx, 26, f2.size, l2Ink, { font: 'map_semibold', align: 'center' });
-            } else if (gearStr) {
-                drawTextClean(cv, gearStr, cx, 26, 22, priInk, { font: 'map_semibold', align: 'center' });
+                if (gStr && l2IsPower) {
+                    drawUnifiedRow(l2Str, gStr, 26, l2Ink);
+                } else {
+                    drawUnifiedRow(l2Str, '', 26, l2Ink);
+                    if (gStr) drawTextClean(cv, gStr, cx, 51, 20, priInk, { font: 'map_semibold', align: 'center' });
+                }
+            } else if (gStr) {
+                drawTextClean(cv, gStr, cx, 26, 20, priInk, { font: 'map_semibold', align: 'center' });
             }
             return;
         }
