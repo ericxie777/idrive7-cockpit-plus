@@ -18,9 +18,9 @@ All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENS
 | --- | --- |
 | ![Day in-car photo](docs/images/eric/realcar-day.jpg) | ![Night in-car photo](docs/images/eric/realcar-night.jpg) |
 
-## Software-Rendered Visual Preview
+## Software-Rendered Visual Preview (`eric-v0.10.10-r6`)
 
-| Day FullView (C∞ 1:1 BMW Optical Light-Pipe Bezel + Circle Speed + Centered Gear + Borderless Junction) | Night FullView (C∞ 1:1 BMW Optical Light-Pipe Bezel + Circle Speed + Centered Below-Speed + Borderless Junction) |
+| Day FullView (Auto Light Plates + 1B Unified Speed Card + Option A Brake Bar + Borderless Junction) | Night FullView (Auto Dark Plates + 1B Unified Speed+Gear Card + Hidden Idle Brake Bar + Borderless Junction) |
 | --- | --- |
 | ![Day FullView preview](docs/images/eric/fullview-day.png) | ![Night FullView preview](docs/images/eric/fullview-night.png) |
 
@@ -36,23 +36,23 @@ All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENS
 2. **Unified Typography & Chinese Distance Unit Localization**:
    - Adds `map_semibold` (`0.009`) and `map_medium` (`0.004`) vector families with CJK fallback in `bmw_font.js`, unified across speed, below-speed vitals, gear badge, corner metrics, turn card, ETA pill, and media cards.
    - Localizes Chinese navigation distance units (`米 / 公里 / 英里 / 码 / 英尺`; Traditional `公尺 / 碼`) across cluster guidance, ETA pill, and HUD.
-3. **High-Contrast Palette & Clear Borderless Plates**:
-   - Refactors `paintNaturalGlassPlate` (`inset = 0`) to remove all borders, top white-fog sheen (`sheenPeak`), and outer shadow stacks across all plate options (`glass_light`, `glass_frost`, `glass`, `outline_only`), leaving 5 clean pure-black translucent levels.
-   - Introduces `VITAL_WHITE = '#ffffff'` for crisp white cluster vitals/gear/media text while preserving warning red/amber and EV cyan semantics; sets `LANE_UNDERLINE` to crisp white and adapts media progress bar styling for ICE vehicles.
+3. **Adaptive Day/Night Card Theme & Clear Borderless Plates**:
+   - Adds a 3-mode **Card theme mode** (`Auto` default / `Day` / `Night`) on top of the existing 4 plate opacity levels (`outline_only`, `glass_light`, `glass_frost`, `glass`, plus `none`). In `Auto` mode, follows live `cockpit-fullview` map theme detection: daytime switches to crisp white translucent plates (`45% / 66% / 78% / 91%`) with dark charcoal text/arrows (`#141c28`), while nighttime keeps pure black translucent plates (`11% / 28% / 41% / 58%`) with white text/arrows across the speed card, turn card, `2 px` lane sub-card, and ETA pill.
+   - Refactors `paintNaturalGlassPlate` (`inset = 0`) to remove all borders, top white-fog sheen (`sheenPeak`), and outer shadow stacks; preserves warning red/amber, EV cyan, and ICE media progress bar styling.
 4. **Navigation Main/Sub Cards, Bold Geometric Arrows & Centered ETA**:
    - Unifies turn-card and compact lane-card arrows with bold geometric paths (`drawPanelDirection` / `panelArrowPath` / `panelPolygon` / `panelBold` roundabout).
    - Centered `400×110` turn card with a true **`2 px` gap** attached `400×44` native-first lane sub-card (Amap vision fallback) and whitespace-only centered ETA pill (no `·` / `|` separators).
 
-   ![Navigation main card with 2 px attached lane sub-card (day / night clear borderless plates)](docs/images/eric/nav-lane-cards.png)
+   ![Navigation main card with 2 px attached lane sub-card (day auto light / night auto dark plates)](docs/images/eric/nav-lane-cards.png)
 
-5. **Minimal Circular Speed Card, Below-Speed & Centered Gear Badge**:
-   - Replaces the legacy rectangular speed box with a minimal circular digital speed card (`160 px` / `180 px` default / `200 px`).
-   - Centers two-line `below_speed` (`260 px` wide, `+8 px` below circle, `y <= 534` clear of `TRAFFIC_LIGHT_SIGN` `y = 536`) eliminating 5–6 digit odometer clipping in GPU/CPU paths.
-   - Centers standalone `gear_badge` (`D2`) horizontally to the circular speed card at `+8 px` below the circle.
+5. **1B Unified Compact Rounded Speed Card & Option A Brake Force Bar**:
+   - Replaces legacy speed layouts with a compact rounded speed card matching the turn-card & junction-card design language (**`160×120` Small / `176×132` Standard default / `196×148` Large**).
+   - **1B seamless `0 px` unified extension**: When 1–2 lines of below-speed telemetry (`77757 km` / `1850 RPM +0.40 BAR`) or below-speed gear (`D4`) are enabled, the card extends seamlessly downward at a `0 px` join with a subtle `1 px` hairline divider and auto-fit typography.
+   - **Option A friction brake bar**: Replaces the 20-segment boxy bar and idle grey slots with a sleek continuous rounded amber→orange→red gradient bar (bright red on ABS) that stays completely hidden when off the brake and appears smoothly only while braking.
 
-   ![Minimal circular digital speed card: 160 / 180 / 200 px sizes and plate opacities](docs/images/eric/circle-speed-sizes.png)
+   ![Compact rounded speed card: 160×120 / 176×132 / 196×148 sizes across day & night themes](docs/images/eric/speed-card-sizes.png)
 
-   ![Circular speed card with centered gear badge (D2) and centered 2-line below-speed telemetry](docs/images/eric/speed-below-gear.png)
+   ![1B unified speed card with day 2-line telemetry and night gear extension](docs/images/eric/speed-below-gear.png)
 
 6. **Borderless Right-BC Junction Card & Media Backdrop Lock**:
    - `_paintRightJunction` removes outer/inner borders in favor of sub-pixel anti-aliased borderless rounded corners (`r = 18 px`).
@@ -64,7 +64,7 @@ All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENS
    - Adds `findAdaptiveJunctionInDashboardCard()` using two-tone header+body sampling and four-edge dynamic trimming to extract 2D/3D junctions from CarPlay Dashboard cards for HUD and Right-BC display.
    - Adds `classifyMapTheme()` with 3-second debounced day/night map theme classification.
 8. **Menu Cleanup, Upstream Component Reuse & CI Automation**:
-   - Removes redundant menu items (`speedFontStyle`, `mapBezelFeather*`, `turnCardAlign`, `clusterCidLaneScale`).
+   - Removes redundant menu items (`speedFontStyle`, `belowSpeedPlate`, `mapBezelFeather*`, `turnCardAlign`, `clusterCidLaneScale`) and automatically hides hybrid/EV-only settings (`hvSocGauge`, `iceChargeBar`, `evEffUnit`) on pure ICE vehicles.
    - Reuses unmodified upstream `v0.10.10` packages (`waze-on-cluster 2.9.19`, `robertn_waze_cluster 0.7.1`) via `release/reuse_upstream.py`; only modified `cluster-render` (`2.9.20`) and `cockpit-fullview` (`1.2.27`) are built in CI.
    - Adds `eric-check.yml` (automated unit/syntax checks) and daily `upstream-sync.yml` (upstream release tracking).
 
