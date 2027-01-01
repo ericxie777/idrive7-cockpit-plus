@@ -672,7 +672,7 @@ function testFullviewUpstreamPatcherAndExtraCatalog() {
   assert.ok(fs.readFileSync(path.join(crDir, 'src', 'server.cpp'), 'utf8').includes('"host_mask"'));
   assert.ok(fs.readFileSync(path.join(crDir, 'src', 'server.cpp'), 'utf8').includes('"host_mask_bezel"'));
   assert.ok(fs.readFileSync(path.join(crDir, 'src', 'compositor.cpp'), 'utf8').includes('host mask shader unavailable'));
-  assert.ok(vlCppOut.includes('g06_bezel_sdf') && vlCppOut.includes('smoothstep(8.4, 9.8, sd)') && vlCppOut.includes('bezelIn') && vlCppOut.includes('outerBlack'));
+  assert.ok(vlCppOut.includes('g06_bezel_sdf') && vlCppOut.includes('cruiseZone') && vlCppOut.includes('smoothstep(skirtEnd, skirtEnd + 1.4, sd)') && vlCppOut.includes('bezelIn') && vlCppOut.includes('outerBlack'));
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(crDir, 'component.json'), 'utf8')).uninstallable, true);
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(wocDir, 'component.json'), 'utf8')).uninstallable, true);
   assert.strictEqual(JSON.parse(fs.readFileSync(path.join(wocAppDir, 'package', 'package.json'), 'utf8')).version, '0.7.1');
