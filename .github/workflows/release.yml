@@ -117,8 +117,17 @@ jobs:
 
           ls -lh /tmp/up/idrive-apps/release/out
 
+      - name: Reuse verified r11 cluster-render for Eric r12
+        if: github.repository == 'ericxie777/idrive7-cockpit-plus' && steps.meta.outputs.tag == 'eric-v0.10.10-r12'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --no-tags origin refs/tags/eric-v0.10.10-r11
+          git diff --exit-code FETCH_HEAD HEAD -- native/fullview-patch.js
+          python3 release/reuse_upstream.py --eric-r11-cluster 0.10.10 /tmp/eric-r11-reuse
+
       - name: Patch, test & build modified cluster-render only (Eric fork)
-        if: github.repository == 'ericxie777/idrive7-cockpit-plus'
+        if: github.repository == 'ericxie777/idrive7-cockpit-plus' && steps.meta.outputs.tag != 'eric-v0.10.10-r12'
         run: |
           rm -rf /tmp/up && mkdir -p /tmp/up
           git clone -q https://github.com/robertnisipeanu/idrive-apps.git /tmp/up/idrive-apps
@@ -167,6 +176,9 @@ jobs:
           EXTRA_CATS="/tmp/up/idrive-apps/release/out/catalog.json"
           if [[ "$GITHUB_REPOSITORY" == "ericxie777/idrive7-cockpit-plus" ]]; then
             EXTRA_CATS="/tmp/up/idrive-apps/release/out/catalog.json,/tmp/upstream-reuse/catalog.json"
+          fi
+          if [[ "${{ steps.meta.outputs.tag }}" == "eric-v0.10.10-r12" ]]; then
+            EXTRA_CATS="/tmp/eric-r11-reuse/catalog.json,/tmp/upstream-reuse/catalog.json"
           fi
           node release/build_catalog.js \
             --repo "${{ github.repository }}" \

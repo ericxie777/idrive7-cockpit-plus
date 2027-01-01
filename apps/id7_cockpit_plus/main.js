@@ -654,7 +654,7 @@ function isStationaryForDemo(tel) {
                 ? {
                     daemonAlive: liveVision.daemonAlive,
                     grabberAlive: liveVision.grabberAlive,
-                    mapTheme: liveVision.grabberAlive ? liveVision.mapTheme : 'unknown',
+                    mapTheme: liveVision.mapTheme,
                     capture: 'demo',
                     frames: liveVision.frames || 0,
                     imagePoolKB: liveVision.imagePoolKB || 0,
@@ -671,7 +671,7 @@ function isStationaryForDemo(tel) {
                 : {
                     daemonAlive: liveVision.daemonAlive,
                     grabberAlive: liveVision.grabberAlive,
-                    mapTheme: liveVision.grabberAlive ? liveVision.mapTheme : 'unknown',
+                    mapTheme: liveVision.mapTheme,
                     frames: liveVision.frames || 0,
                     imagePoolKB: liveVision.imagePoolKB || 0,
                     side: liveVision.side || 'unknown',

@@ -7126,6 +7126,49 @@ function inBox(x, y, box) {
         } finally { fs.rmSync(tmp, {recursive:true,force:true}); }
     });
 
+    await test('CID theme survives a short capture failure only within the current screen session', () => {
+        const { CidVisionClient } = require(path.join(APP_DIR, 'cid_vision_client'));
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cid-theme-'));
+        const vc = new CidVisionClient({ shmDir: dir, cfgPaths: [] });
+        const file = path.join(dir, 'state.json');
+        const start = Date.now();
+        const control = (offset, screenSeq, active = true) => vc.updateControl({
+            active, screenSeq, screenOwner: active ? 'PROJECTED' : 'NATIVE',
+        }, start + offset);
+        const poll = offset => vc.pollState(start + offset);
+        const frame = (offset, screenSeq, grabberAlive, mapTheme) => {
+            fs.writeFileSync(file, JSON.stringify({ rev: offset, screenSeq, grabberAlive, mapTheme }));
+            const time = new Date(start + offset);
+            fs.utimesSync(file, time, time);
+            return poll(offset);
+        };
+        try {
+            control(0, 1);
+            assert.strictEqual(frame(500, 1, true, 'unknown').mapTheme, 'unknown');
+            assert.strictEqual(frame(1600, 1, true, 'day').mapTheme, 'day');
+            const dropped = frame(2300, 1, false, 'day');
+            assert.strictEqual(dropped.grabberAlive, false);
+            assert.strictEqual(dropped.mapTheme, 'day');
+            assert.strictEqual(frame(5400, 1, true, 'day').mapTheme, 'day');
+            assert.strictEqual(frame(6100, 1, false, 'day').mapTheme, 'day');
+            assert.strictEqual(frame(9500, 1, false, 'day').mapTheme, 'day');
+            assert.strictEqual(poll(10200).mapTheme, 'unknown');
+            assert.strictEqual(frame(14000, 1, true, 'day').mapTheme, 'day');
+
+            control(14300, 2, false); // Return to the BMW display.
+            assert.strictEqual(poll(14300).mapTheme, 'unknown');
+            control(14600, 3);
+            assert.strictEqual(frame(14900, 1, true, 'day').mapTheme, 'unknown');
+            assert.strictEqual(frame(15200, 3, true, 'unknown').mapTheme, 'unknown');
+            assert.strictEqual(frame(16500, 3, true, 'night').mapTheme, 'night');
+
+            control(16800, 0); // Screen ownership is unknown again.
+            assert.strictEqual(frame(17100, 3, true, 'night').mapTheme, 'unknown');
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
     await test('CID stale images, recovery, control retry and origin crop', () => {
         const { CidVisionClient } = require(path.join(APP_DIR, 'cid_vision_client'));
         const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cid-retry-'));
@@ -8857,11 +8900,11 @@ function inBox(x, y, box) {
         assert.strictEqual(mg.visible, true, 'offline-changed GPU marquee must reveal once drained');
         rReal.close();
 
-        // 8. app.json must keep default 192 MB budget (no memoryKB override), brakeIndicator default 'off', and synced 0.10.1011 / 1.2.28 / 2.9.19 / 2.9.21 versions
+        // 8. app.json must keep default 192 MB budget (no memoryKB override), brakeIndicator default 'off', and synced 0.10.1012 / 1.2.29 / 2.9.19 / 2.9.21 versions
         const appSpec2 = JSON.parse(fs.readFileSync(path.join(APP_DIR, 'app.json'), 'utf8'));
         assert.strictEqual(appSpec2.memoryKB, undefined, 'app.json must NOT set memoryKB override');
-        assert.strictEqual(appSpec2.version, '0.10.1011', 'app.json version must be 0.10.1011');
-        assert.strictEqual(appSpec2.requires['cockpit-fullview'], '1.2.28', 'app.json must require cockpit-fullview 1.2.28');
+        assert.strictEqual(appSpec2.version, '0.10.1012', 'app.json version must be 0.10.1012');
+        assert.strictEqual(appSpec2.requires['cockpit-fullview'], '1.2.29', 'app.json must require cockpit-fullview 1.2.29');
         assert.strictEqual(appSpec2.requires['waze-on-cluster'], '2.9.19', 'app.json must require waze-on-cluster 2.9.19');
         assert.strictEqual(appSpec2.requires['cluster-render'], '2.9.21', 'app.json must require cluster-render 2.9.21');
         const brakeItem = appSpec2.settings.find((it) => it && it.key === 'brakeIndicator');

@@ -34,6 +34,7 @@ extern char **environ;
 namespace {
 
 constexpr int64_t kDeadmanMs = 15000;
+constexpr int64_t kThemeDropHoldMs = 4000;
 constexpr int64_t kGrabChangingMs = 350;
 constexpr int64_t kGrabStaticMs = 700;
 constexpr int64_t kGrabNoCardMs = 700;
@@ -308,7 +309,7 @@ struct GrabDiag {
     int exitCode = 0;
     size_t frameBytes = 0;
     int mapTheme = 0, themeCandidate = 0, themeSamples = 0;
-    int64_t themeSince = 0, themeLast = 0;
+    int64_t themeSince = 0, themeLast = 0, themeDropSince = 0;
 };
 
 void writeStateJson(const std::string &shmDir, uint64_t rev, bool grabberAlive,
@@ -812,8 +813,8 @@ int main(int argc, char **argv) {
         if (ctrl.screenSeq != diag.screenSeq) {
             // Screen handoff invalidates geometry, not the navigation maneuver.
             diag.screenSeq = ctrl.screenSeq;
-            diag.themeCandidate = diag.themeSamples = 0;
-            diag.themeLast = 0;
+            diag.mapTheme = diag.themeCandidate = diag.themeSamples = 0;
+            diag.themeLast = diag.themeDropSince = 0;
             pipeline.reset();
             cachedLane = cockpit_vision::LaneResult();
             cachedJunc = cockpit_vision::JunctionResult();
@@ -865,6 +866,8 @@ int main(int argc, char **argv) {
                 cachedJunc = cockpit_vision::JunctionResult();
                 cachedCard = cockpit_vision::CardBox();
                 cachedSide = 0;
+                diag.mapTheme = diag.themeCandidate = diag.themeSamples = 0;
+                diag.themeLast = diag.themeDropSince = 0;
                 writeStateJson(shmDir, ++rev, false, cockpit_vision::LaneResult(), cockpit_vision::JunctionResult(),
                                cockpit_vision::CardBox(), diag, lastPreviewTs, framesRead, "unknown");
                 lastStateWriteMs = now;
@@ -891,6 +894,8 @@ int main(int argc, char **argv) {
             laneDeadline = 0;
             diag.captureMs = int(nowMs() - now);
             diag.failStreak = ++failStreak;
+            if (!diag.themeDropSince) diag.themeDropSince = nowMs();
+            diag.themeCandidate = diag.themeSamples = 0;
             diag.lockedSide = diag.oppositeHits = 0;
             static const int64_t kBackoffsMs[4] = {3000, 10000, 30000, 60000};
             const int64_t delay = kBackoffsMs[std::min(3, failStreak - 1)];
@@ -914,6 +919,12 @@ int main(int argc, char **argv) {
 
         bool stateDirty = false;
         if (ctrl.active && (!ctrl.screenSeq || ctrl.screenProjected)) {
+            // After a prolonged capture failure, require fresh confirmation.
+            if (diag.themeDropSince && afterGrab - diag.themeDropSince >= kThemeDropHoldMs && diag.mapTheme) {
+                diag.mapTheme = 0;
+                stateDirty = true;
+            }
+            diag.themeDropSince = 0;
             const int candidate = cockpit_vision::classifyMapTheme(frameBuf.data(), frameW, frameH, pixFmt);
             if (!candidate || candidate != diag.themeCandidate || afterGrab-diag.themeLast > 1600) {
                 diag.themeCandidate = candidate;
@@ -928,8 +939,8 @@ int main(int argc, char **argv) {
             }
             diag.themeLast = afterGrab;
         } else {
-            diag.themeCandidate = diag.themeSamples = 0;
-            diag.themeLast = 0;
+            diag.mapTheme = diag.themeCandidate = diag.themeSamples = 0;
+            diag.themeLast = diag.themeDropSince = 0;
         }
         // Static images still need a second sample to confirm a transition.
         if (fpUnchanged && lastCardValid && !pipeline.needsConfirmation() && !bridging &&

@@ -8,7 +8,8 @@ import subprocess
 import sys
 
 REPO = "Hyperionism/idrive7-cockpit-plus"
-def verify_catalog(cat, pins, base, exclude=()):
+def verify_catalog(cat, pins, base, exclude=(), repo=REPO, tag=None):
+    tag = tag or "v" + base
     if cat.get("schema") != 2:
         raise ValueError("Expected Schema 2 upstream catalog")
     expected = {
@@ -28,7 +29,7 @@ def verify_catalog(cat, pins, base, exclude=()):
         name = art["name"]
         if name != f"{cid}@{ver}.tgz":
             raise ValueError(f"Unexpected artifact: {name}")
-        if art["url"] != f"https://github.com/{REPO}/releases/download/v{base}/{name}":
+        if art["url"] != f"https://github.com/{repo}/releases/download/{tag}/{name}":
             raise ValueError(f"Not an official versioned asset: {name}")
         if not re.fullmatch(r"[0-9a-f]{64}", art["sha256"]) or not isinstance(art["size"], int) or art["size"] <= 0:
             raise ValueError(f"Invalid artifact hash/size: {name}")
@@ -45,6 +46,10 @@ def verify_file(file, sha, size=None):
 def main():
     args = sys.argv[1:]
     exclude = []
+    eric_r11 = "--eric-r11-cluster" in args
+    if eric_r11:
+        args.remove("--eric-r11-cluster")
+        exclude.extend(("waze-on-cluster", "robertn_waze_cluster"))
     pos = []
     i = 0
     while i < len(args):
@@ -60,11 +65,14 @@ def main():
     dest = pathlib.Path(dest)
     dest.mkdir(parents=True, exist_ok=False)
     pins = json.loads(subprocess.check_output(["node", "-e", "console.log(JSON.stringify(require('./native/fullview-patch.js').UPSTREAM_PINS))"]))
+    repo = "ericxie777/idrive7-cockpit-plus" if eric_r11 else REPO
+    tag = "eric-v0.10.10-r11" if eric_r11 else "v" + base
+
     def get(name):
-        subprocess.run(["gh", "release", "download", "v"+base, "--repo", REPO, "--pattern", name, "--dir", str(dest)], check=True)
+        subprocess.run(["gh", "release", "download", tag, "--repo", repo, "--pattern", name, "--dir", str(dest)], check=True)
     get("catalog.json")
     path = dest / "catalog.json"
-    rows = verify_catalog(json.loads(path.read_text()), pins, base, exclude=exclude)
+    rows = verify_catalog(json.loads(path.read_text()), pins, base, exclude=exclude, repo=repo, tag=tag)
     downloaded = set()
     for row in rows:
         art = row["artifact"]

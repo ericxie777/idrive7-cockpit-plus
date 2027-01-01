@@ -95,6 +95,12 @@
 ## 发布记录
 
 <!-- eric-release-log:start -->
+### eric-v0.10.10-r12
+
+- 自动日夜主题在同一投屏会话短暂抓图失败时最多保留 4 秒。切换会话后清除旧主题，按原有 1 秒门槛确认新主题。
+- 1B 车速卡启用 RPM 时，挡位跟在 RPM 后。RPM 信号暂缺时显示 `-- RPM · D2`，关闭 RPM 时沿用原有挡位规则。
+- MGU Store 应用版本 `0.10.1012`，FullView Companion `1.2.29`。复用 `cluster-render 2.9.21`、`waze-on-cluster 2.9.19` 和 `robertn_waze_cluster 0.7.1`。
+
 ### eric-v0.10.10-r11 · 2027-01-01
 
 字号层级精调、定速巡航绿标遮盖与未导航日夜自动切换（MGU Store 应用版本 `0.10.1011`；`cluster-render 2.9.21`；其余原生组件不变）：

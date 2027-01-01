@@ -6242,12 +6242,13 @@ class OverlayRenderer {
             const l1IsPower = Boolean(attachOpts && attachOpts.line1Mode === 'power');
             const l2IsPower = Boolean(attachOpts && attachOpts.line2Mode === 'power');
             const gStr = String(gearStr || '').trim();
+            const rpmPattern = /^(\d+|--)\s*(?:\/\s*\d+\s*)?RPM(?:\s+(.*))?$/i;
 
             // R1 styled row: bold prominent RPM digits + readable 'RPM' + bold '· D2';
             // primary row (Row 1) is slightly larger than secondary row (Row 2) for clear hierarchy.
             const drawUnifiedRow = (rawStr, inlineGear, baseY, numInk, isPrimary) => {
                 const s = String(rawStr || '').trim();
-                const rpmMatch = /^(\d+|--)\s*(?:\/\s*\d+\s*)?RPM(?:\s+(.*))?$/i.exec(s);
+                const rpmMatch = rpmPattern.exec(s);
                 if (rpmMatch) {
                     const rpmNum = rpmMatch[1];
                     const tail = (!inlineGear && rpmMatch[2]) ? String(rpmMatch[2]).trim() : '';
@@ -6294,7 +6295,9 @@ class OverlayRenderer {
             };
 
             if (drawL1 && drawL2) {
-                const gearOn1 = Boolean(gStr && l1IsPower && !l2IsPower);
+                // Match the displayed metric, since 'power' can also mean kW.
+                const gearOn1 = Boolean(gStr && (rpmPattern.test(l1Str) ||
+                    (!rpmPattern.test(l2Str) && l1IsPower && !l2IsPower)));
                 const gearOn2 = Boolean(gStr && !gearOn1);
                 drawUnifiedRow(l1Str, gearOn1 ? gStr : '', 28, l1Ink, true);
                 drawUnifiedRow(l2Str, gearOn2 ? gStr : '', 54, l2Ink, false);

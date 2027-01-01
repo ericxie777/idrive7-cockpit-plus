@@ -15,6 +15,7 @@ const path = require('path');
 const net = require('net');
 const { renderQrPng } = require('./qr_gen');
 
+const THEME_DROP_HOLD_MS = 4000; // Bridge the first native retry (3 seconds).
 const DEFAULT_SHM_DIR = '/dev/shm/cockpit-vision';
 const DEFAULT_HUD_JUNC_PATH = '/dev/shm/cockpit-hud-junction';
 const DEFAULT_CFG_PATHS = [
@@ -281,6 +282,7 @@ class CidVisionClient {
         this.state = {
             daemonAlive: false,
             grabberAlive: false,
+            mapTheme: 'unknown',
             frames: 0,
             side: 'unknown',
             app: 'unknown',
@@ -350,7 +352,7 @@ class CidVisionClient {
             this.state.oemLane.active = false;
         }
         const screenSeq = (req && req.screenSeq) || 0;
-        if (screenSeq !== this._screenSeq && screenSeq) {
+        if (screenSeq !== (this._screenSeq || 0)) {
             this._resumeAfter = now;
             this.lastStateReadMs = 0;
             this._clearImages();
@@ -414,12 +416,15 @@ class CidVisionClient {
         } finally { fs.closeSync(fd); }
     }
 
-    _clearImages() {
+    _clearImages(keepTheme) {
         this._pools = null;
         this.state.imagePoolKB = 0;
         this.state.laneHeld = false;
         this.state.grabberAlive = false;
-        this.state.mapTheme = 'unknown';
+        if (!keepTheme) {
+            this.state.mapTheme = 'unknown';
+            this._themeDropSince = undefined;
+        }
         this.state.detected = null;
         this.state.oemLane.active = false;
         for (const image of [this.state.lane, this.state.junction]) {
@@ -444,13 +449,14 @@ class CidVisionClient {
 
         const stPath = path.join(this.shmDir, 'state.json');
         let raw = null;
+        let awaitingHandoff = false;
         try {
             const stat = fs.statSync(stPath);
             // Active grabbing requires fresh heartbeat (<10s); dormant daemon keeps rev>=1 liveness up to 1h
             raw = JSON.parse(fs.readFileSync(stPath, 'utf8'));
             if (!raw || typeof raw !== 'object') throw new Error('invalid state');
             if (this._resumeAfter) {
-                if (stat.mtimeMs <= this._resumeAfter) raw.grabberAlive = false;
+                if (stat.mtimeMs <= this._resumeAfter) awaitingHandoff = true;
                 else this._resumeAfter = 0;
             }
             const maxAgeMs = this._lastCtrlActive ? 10000 : 3600000;
@@ -461,9 +467,8 @@ class CidVisionClient {
         }
 
         this.state.rev = Number(raw.rev) || 0;
-        this.state.mapTheme = raw.mapTheme === 'day' || raw.mapTheme === 'night' ? raw.mapTheme : 'unknown';
-        if (this._screenSeq && raw.screenSeq !== undefined && raw.screenSeq !== this._screenSeq) raw.grabberAlive = false;
-        this.state.grabberAlive = Boolean(raw.grabberAlive);
+        const wrongScreen = raw.screenSeq !== undefined && raw.screenSeq !== this._screenSeq;
+        this.state.grabberAlive = Boolean(raw.grabberAlive && !awaitingHandoff && !wrongScreen);
         this.state.captureStats = raw.captureStats;
         this.state.laneHeld = Boolean(raw.laneHeld);
         this.state.frames = Number(raw.frames) || 0;
@@ -475,7 +480,14 @@ class CidVisionClient {
         this.state.lastError = typeof raw.lastError === 'string' ? raw.lastError : '';
         this.state.detected = (raw.detected && typeof raw.detected === 'object') ? raw.detected : null;
 
-        if (!this._lastCtrlActive || !this.state.daemonAlive || !raw.grabberAlive) return this._clearImages();
+        if (!this._lastCtrlActive || !this.state.daemonAlive || awaitingHandoff || wrongScreen) return this._clearImages();
+        if (!this.state.grabberAlive) {
+            if (this._themeDropSince === undefined) this._themeDropSince = now;
+            const elapsed = now - this._themeDropSince;
+            return this._clearImages(elapsed >= 0 && elapsed < THEME_DROP_HOLD_MS);
+        }
+        this._themeDropSince = undefined;
+        this.state.mapTheme = raw.mapTheme === 'day' || raw.mapTheme === 'night' ? raw.mapTheme : 'unknown';
 
         // Read optional OEM lane injector status written by cockpit-lane-inject.service
         try {

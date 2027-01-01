@@ -60,7 +60,7 @@ All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENS
 
    ![CarPlay split-screen extracted 3D junction rendered with borderless r=18 rounded corners](docs/images/eric/junction-borderless.png)
 
-7. **CarPlay Split-Screen (Dashboard) Vision & 1s Day/Night Detection (`cockpit-fullview 1.2.28`)**:
+7. **CarPlay Split-Screen (Dashboard) Vision & 1s Day/Night Detection (`cockpit-fullview 1.2.29`)**:
    - Adds `findAdaptiveJunctionInDashboardCard()` using two-tone header+body sampling and four-edge dynamic trimming to extract 2D/3D junctions from CarPlay Dashboard cards for HUD and Right-BC display.
    - Updates `classifyMapTheme()` to **1-second (`1000 ms` + 2 consecutive frames)** debounced day/night map theme classification for snappy automatic card theme switching.
 8. **Menu Cleanup, Upstream Component Reuse & CI Automation**:
@@ -76,7 +76,7 @@ All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENS
 ## Releases & Versioning
 
 - Release tags follow `eric-vMAJOR.MINOR.PATCH-rREV` (starting at `r1` per upstream release).
-- MGU Store app versions encode as `MAJOR.MINOR.(PATCH*100+REV)` (`REV` 1–99). Current release: **`eric-v0.10.10-r11`** (MGU **`0.10.1011`**).
+- MGU Store app versions encode as `MAJOR.MINOR.(PATCH*100+REV)` (`REV` 1–99). Current release: **`eric-v0.10.10-r12`** (MGU **`0.10.1012`**).
 - Always install and verify while parked. See [Releases](https://github.com/ericxie777/idrive7-cockpit-plus/releases) for packages.
 
 Original author: Hyperionism (国境线). See [LICENSE](LICENSE) and [NOTICE](NOTICE).
