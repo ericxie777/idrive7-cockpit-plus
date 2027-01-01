@@ -16,7 +16,7 @@ const path = require('path');
 const UPSTREAM_PINS = {
   idriveAppsRepo: 'robertnisipeanu/idrive-apps',
   idriveAppsCommit: '2cafdd61153b2b285aa34c2ba6c79347f2b53926',
-  clusterRenderVersion: '2.9.21',
+  clusterRenderVersion: '2.9.22',
   wazeOnClusterVersion: '2.9.19',
   robertnWazeAppVersion: '0.7.1'
 };
@@ -102,10 +102,13 @@ const MASK_VIDEO_SHADERS_CPP = [
   '    return sd;',
   '}',
   'void main() {',
-  '    vec2 l = v_uv * u_size;',
+  '    bool extendSkirt = u_mask.x > 3.5 && u_mask.z == 64.0 && u_mask_sz.x == 1784.0;',
+  '    vec2 mapUv = v_uv;',
+  '    if (extendSkirt) mapUv.x = clamp((v_uv.x * 1784.0 - 8.0) / 1776.0, 0.0, 1.0);',
+  '    vec2 l = mapUv * u_size;',
   '    float th = u_size.y * 1.5;',
   '    vec2 c = clamp(vec2(l.x * 0.5 + 0.25, l.y * 0.5), vec2(0.5), u_size * 0.5 - 0.5);',
-  '    float y = texture2D(u_image, vec2(v_uv.x, clamp(l.y, 0.5, u_size.y - 0.5) / th)).r;',
+  '    float y = texture2D(u_image, vec2(mapUv.x, clamp(l.y, 0.5, u_size.y - 0.5) / th)).r;',
   '    float u = texture2D(u_image, vec2(c.x / u_size.x, (u_size.y + c.y) / th)).r - 128.0 / 255.0;',
   '    float v = texture2D(u_image, vec2((u_size.x * 0.5 + c.x) / u_size.x, (u_size.y + c.y) / th)).r - 128.0 / 255.0;',
   '    vec3 rgb = vec3(y + 1.402 * v, y - 0.344136 * u - 0.714136 * v, y + 1.772 * u);',
@@ -122,7 +125,10 @@ const MASK_VIDEO_SHADERS_CPP = [
   '                float sd = g06_bezel_sdf(vec2(ax, wy));',
   '                float cruiseZone = step(wx, 960.0) * smoothstep(110.0, 155.0, wy) * (1.0 - smoothstep(475.0, 520.0, wy));',
   '                float skirtEnd = 8.4 + 15.6 * cruiseZone;',
+  '                float extraSkirt = extendSkirt && wx < 960.0 ? smoothstep(199.0, 223.0, wy) * (1.0 - smoothstep(405.0, 434.0, wy)) : 0.0;',
+  '                skirtEnd += 6.0 * extraSkirt;',
   '                ma = 1.0 - smoothstep(skirtEnd, skirtEnd + 1.4, sd);',
+  '                if (extendSkirt && wx < 72.0) ma *= smoothstep(0.0, 0.25, extraSkirt);',
   '                float bezelIn = smoothstep(-3.4, -2.2, sd);',
   '                float outerBlack = smoothstep(2.6, 3.8, sd);',
   '                if (bezelIn > 0.001 && ma > 0.001) {',
@@ -284,7 +290,10 @@ vec3 rgb565(float lo, float hi) {
 }
 )") + (indexed ? kFullviewMapLookup : "vec2 map_block(vec2 b) { return b; }") + R"(
 void main() {
-    vec2 p = clamp(floor(v_uv * u_size), vec2(0.0), u_size - 1.0);
+    bool extendSkirt = u_mask.x > 3.5 && u_mask.z == 64.0 && u_mask_sz.x == 1784.0;
+    vec2 mapUv = v_uv;
+    if (extendSkirt) mapUv.x = clamp((v_uv.x * 1784.0 - 8.0) / 1776.0, 0.0, 1.0);
+    vec2 p = clamp(floor(mapUv * u_size), vec2(0.0), u_size - 1.0);
     vec2 blk = floor(p * 0.25);
     vec2 q = p - blk * 4.0;
     blk = map_block(blk);
@@ -311,7 +320,10 @@ void main() {
                 float sd = g06_bezel_sdf(vec2(ax, wy));
                 float cruiseZone = step(wx, 960.0) * smoothstep(110.0, 155.0, wy) * (1.0 - smoothstep(475.0, 520.0, wy));
                 float skirtEnd = 8.4 + 15.6 * cruiseZone;
+                float extraSkirt = extendSkirt && wx < 960.0 ? smoothstep(199.0, 223.0, wy) * (1.0 - smoothstep(405.0, 434.0, wy)) : 0.0;
+                skirtEnd += 6.0 * extraSkirt;
                 ma = 1.0 - smoothstep(skirtEnd, skirtEnd + 1.4, sd);
+                if (extendSkirt && wx < 72.0) ma *= smoothstep(0.0, 0.25, extraSkirt);
                 float bezelIn = smoothstep(-3.4, -2.2, sd);
                 float outerBlack = smoothstep(2.6, 3.8, sd);
                 if (bezelIn > 0.001 && ma > 0.001) {
@@ -1039,7 +1051,7 @@ function patchHostVideoMask(crDir) {
     srv = replaceExactOrThrow(
       srv,
       '{"host_edge", "1"},',
-      '{"host_edge", "1"},\n                                 {"host_mask", "1"},\n                                 {"host_mask_bezel", "1"},',
+      '{"host_edge", "1"},\n                                 {"host_mask", "1"},\n                                 {"host_mask_bezel", "1"},\n                                 {"host_mask_bezel_skirt", "1"},',
       'src/server.cpp hello'
     );
     srv = replaceExactOrThrow(

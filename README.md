@@ -78,7 +78,7 @@
 
 - 适用于 BMW iDrive 7（MGU + KOMBI4），主要测试车型为 2022 BMW X6 G06 30i。
 - MGU Store 软件源：`ericxie777/idrive7-cockpit-plus`。
-- 请在**停车状态**下通过 MGU Store 安装或更新 `id7_cockpit_plus` 及配套组件（`cluster-render 2.9.20`、`cockpit-fullview 1.2.28`、`waze-on-cluster 2.9.19`），并在停车状态下核对仪表关键显示、告警灯与原厂让位功能；若出现异常，立即恢复原正常版本。
+- 请在**停车状态**下通过 MGU Store 安装或更新 `id7_cockpit_plus` 及配套组件（`cluster-render 2.9.22`、`cockpit-fullview 1.2.29`、`waze-on-cluster 2.9.19`），并在停车状态下核对仪表关键显示、告警灯与原厂让位功能；若出现异常，立即恢复原正常版本。
 - 首次安装配置指南请参考原项目：[Hyperionism / idrive7-cockpit-plus](https://github.com/Hyperionism/idrive7-cockpit-plus#安装与首次配置)。
 
 ## 反馈与交流
@@ -95,6 +95,13 @@
 ## 发布记录
 
 <!-- eric-release-log:start -->
+### eric-v0.10.10-r13
+
+- 新安装默认使用标准尺寸。转向卡导航全程常显，位置 Y 偏移 `+22 px`，ETA 为 `−30 px`。
+- 车速下方默认显示功率／RPM 与挡位、总里程。车内温度及左下角温度默认关闭。
+- G06 左侧黑边在局部向外扩展，补足巡航绿针容易露出的弧段。白框轮廓与地图取样位置保持原样。
+- MGU Store 应用版本 `0.10.1013`，`cluster-render 2.9.22`，FullView Companion `1.2.29`。
+
 ### eric-v0.10.10-r12
 
 - 自动日夜主题在同一投屏会话短暂抓图失败时最多保留 4 秒。切换会话后清除旧主题，按原有 1 秒门槛确认新主题。

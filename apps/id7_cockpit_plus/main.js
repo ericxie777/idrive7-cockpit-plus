@@ -1766,8 +1766,11 @@ mgu.run({
         }
         ui.onClick('BTN_POS_CAMERA', () => presetTurnCard(100));
         ui.onClick('BTN_POS_TOP', () => presetTurnCard(0));
-        const defaultY = key => key === 'turnCardNudgeY' ? 100 :
-            (key === 'etaPillNudgeY' || key === 'clusterCidLaneNudgeY' ? 20 : 0);
+        const defaultY = key => {
+            if (key === 'turnCardNudgeY') return 22;
+            if (key === 'etaPillNudgeY') return -30;
+            return key === 'clusterCidLaneNudgeY' ? 20 : 0;
+        };
         ui.onClick('BTN_POS_LEFT', () => { nudgeSelectedPos(-1, 0); });
         ui.onClick('BTN_POS_RIGHT', () => { nudgeSelectedPos(1, 0); });
         ui.onClick('BTN_POS_UP', () => { nudgeSelectedPos(0, -1); });

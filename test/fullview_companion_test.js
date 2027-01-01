@@ -769,6 +769,13 @@ function testOverlayRendererFullviewMapHost() {
   assert.strictEqual(r.lastSummary.bezelMaskMode, 'g06_bezel');
   assert.strictEqual(r.lastSummary.showClusterSpeed, true, 'speed overlay auto-enables in calibrated fullview_dials mode once map is live');
 
+  r.cr.hostMaskBezelSkirt = true;
+  r.render(model, { enabled: true, clusterSlotMode: 'panel_only', mapHostMode: 'fullview_dials' }, 1020);
+  assert.deepStrictEqual(calls.hosts[calls.hosts.length - 1].opts,
+    Object.assign({}, lastHost.opts, { x: 64, w: 1784 }), 'only capable renderers extend the host 8px to the left');
+  r.cr.hostMaskBezelSkirt = false;
+
+
   // 2. Legacy fullview and legacy mapBezelFeather settings must keep fixed mask_mode: 4 and mask_feather: 0
   r.render(model, { enabled: true, clusterSlotMode: 'panel_only', mapHostMode: 'fullview', mapBezelFeather: 'tight' }, 1040);
   assert.strictEqual(calls.hosts[calls.hosts.length - 1].opts.mask_mode, 4);

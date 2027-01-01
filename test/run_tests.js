@@ -1027,7 +1027,7 @@ function inBox(x, y, box) {
             hu.ui.comp('BTN_POS_UP').emit('action', {});
             await wait(20);
             assert.strictEqual(hu.settings.get('turnCardNudgeX'), 2);
-            assert.strictEqual(hu.settings.get('turnCardNudgeY'), 98);
+            assert.strictEqual(hu.settings.get('turnCardNudgeY'), 20);
             hu.ui.comp('SET_POSSTEP').emit('action', { row: 2 }); // Fast 30 px
             await wait(15);
             hu.ui.comp('BTN_POS_RIGHT').emit('action', {});
@@ -1036,7 +1036,7 @@ function inBox(x, y, box) {
             hu.ui.comp('BTN_POS_RESET_ONE').emit('action', {});
             await wait(15);
             assert.strictEqual(hu.settings.get('turnCardNudgeX'), 0);
-            assert.strictEqual(hu.settings.get('turnCardNudgeY'), 100);
+            assert.strictEqual(hu.settings.get('turnCardNudgeY'), 22);
             hu.ui.comp('BTN_POS_TOP').emit('action', {});
             await wait(20);
             assert.strictEqual(hu.settings.get('turnCardNudgeY'), 0);
@@ -4265,16 +4265,21 @@ function inBox(x, y, box) {
         const { EfficiencyTracker } = require(path.join(APP_DIR, 'efficiency'));
         const { EventEmitter } = require('events');
 
-        // 1. Clean minimal defaults: belowSpeedLine1/2, hudLine1/2/3 & gearDisplay default to 'off', HUD lanes default on
+        // 1. Eric instrument defaults and minimal HUD defaults.
         const appSpec = JSON.parse(fs.readFileSync(path.join(APP_DIR, 'app.json'), 'utf8'));
         const settingDefault = (k) => appSpec.settings.find((x) => x.key === k).default;
-        assert.strictEqual(settingDefault('belowSpeedLine1'), 'off');
-        assert.strictEqual(settingDefault('belowSpeedLine2'), 'off');
+        assert.strictEqual(settingDefault('belowSpeedLine1'), 'power');
+        assert.strictEqual(settingDefault('belowSpeedLine2'), 'odometer');
         assert.strictEqual(settingDefault('hudLine1'), 'off');
         assert.strictEqual(settingDefault('hudLine2'), 'off');
         assert.strictEqual(settingDefault('hudLine3'), 'off');
-        assert.strictEqual(settingDefault('gearDisplay'), 'off');
+        assert.strictEqual(settingDefault('gearDisplay'), 'below_speed');
         assert.strictEqual(settingDefault('hudShowLanes'), true);
+        assert.strictEqual(settingDefault('turnCardTriggerM'), 'always');
+        assert.strictEqual(settingDefault('turnCardNudgeY'), 22);
+        assert.strictEqual(settingDefault('etaPillNudgeY'), -30);
+        assert.strictEqual(settingDefault('cabinTempDisplay'), false);
+        assert.strictEqual(settingDefault('cornerLeftDisplay'), 'off');
 
         const createdLayers = [];
         class ContendCheckCR extends EventEmitter {
@@ -7037,7 +7042,7 @@ function inBox(x, y, box) {
         const tel = { stage: 'P', speedKmh: 0, driveMode: 'comfort' };
         const model = { telemetry: tel, units: unitsMod.METRIC_PRESET, profile: { vehicleType: 'ice', mode: 'gas_warm' } };
         const settings = Object.assign({}, defaults, { clusterTurnCard: false, clusterEtaPill: false, cidLaneMode: 'off' });
-        const ys = { turn_card: 118, eta_pill: 648, cluster_cid_lane: 118 };
+        const ys = { turn_card: 40, eta_pill: 598, cluster_cid_lane: 40 };
         let now = 10000;
         for (const target of Object.keys(ys).concat(['gear_d','speed_overlay','hud_all'])) {
             model.layoutTarget = target;
@@ -8900,13 +8905,13 @@ function inBox(x, y, box) {
         assert.strictEqual(mg.visible, true, 'offline-changed GPU marquee must reveal once drained');
         rReal.close();
 
-        // 8. app.json must keep default 192 MB budget (no memoryKB override), brakeIndicator default 'off', and synced 0.10.1012 / 1.2.29 / 2.9.19 / 2.9.21 versions
+        // 8. app.json must keep default 192 MB budget (no memoryKB override), brakeIndicator default 'off', and synced 0.10.1013 / 1.2.29 / 2.9.19 / 2.9.22 versions
         const appSpec2 = JSON.parse(fs.readFileSync(path.join(APP_DIR, 'app.json'), 'utf8'));
         assert.strictEqual(appSpec2.memoryKB, undefined, 'app.json must NOT set memoryKB override');
-        assert.strictEqual(appSpec2.version, '0.10.1012', 'app.json version must be 0.10.1012');
+        assert.strictEqual(appSpec2.version, '0.10.1013', 'app.json version must be 0.10.1013');
         assert.strictEqual(appSpec2.requires['cockpit-fullview'], '1.2.29', 'app.json must require cockpit-fullview 1.2.29');
         assert.strictEqual(appSpec2.requires['waze-on-cluster'], '2.9.19', 'app.json must require waze-on-cluster 2.9.19');
-        assert.strictEqual(appSpec2.requires['cluster-render'], '2.9.21', 'app.json must require cluster-render 2.9.21');
+        assert.strictEqual(appSpec2.requires['cluster-render'], '2.9.22', 'app.json must require cluster-render 2.9.22');
         const brakeItem = appSpec2.settings.find((it) => it && it.key === 'brakeIndicator');
         assert.strictEqual(brakeItem && brakeItem.default, 'off', 'brakeIndicator default in app.json must be off');
         r.close();

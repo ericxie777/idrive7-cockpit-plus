@@ -28,6 +28,7 @@ function parseArgs(argv) {
     repo: process.env.GITHUB_REPOSITORY || 'Hyperionism/idrive7-cockpit-plus',
     tag: '',
     language: 'en',
+    toolArchive: '',
     extraCatalogs: [],
     dryRun: false
   };
@@ -36,6 +37,7 @@ function parseArgs(argv) {
     if (a === '--repo' && argv[i + 1]) opts.repo = argv[++i];
     else if (a === '--tag' && argv[i + 1]) opts.tag = argv[++i];
     else if (a === '--language' && argv[i + 1]) opts.language = argv[++i];
+    else if (a === '--tool-archive' && argv[i + 1]) opts.toolArchive = argv[++i];
     else if (a === '--extra-catalog' && argv[i + 1]) {
       opts.extraCatalogs = opts.extraCatalogs.concat(argv[++i].split(',').map((s) => s.trim()).filter(Boolean));
     }
@@ -346,8 +348,16 @@ function main() {
   const rawTool = JSON.parse(fs.readFileSync(path.join(TOOL_DIR, 'component.json'), 'utf8'));
   const toolTgzName = `${rawTool.id}@${rawTool.version}.tgz`;
   const toolTgzPath = path.join(DIST_DIR, toolTgzName);
-  const toolManifest = buildToolArchive(py, toolTgzPath);
-  verifyToolPackage(toolTgzPath);
+  if (opts.toolArchive) fs.copyFileSync(opts.toolArchive, toolTgzPath);
+  else buildToolArchive(py, toolTgzPath);
+  const toolManifest = verifyToolPackage(toolTgzPath);
+  if (toolManifest.id !== rawTool.id || toolManifest.version !== rawTool.version) {
+    throw new Error('Companion archive does not match the declared component version');
+  }
+  if (process.env.REQUIRE_NATIVE_VISION === '1' &&
+      !toolManifest.files.some((f) => f.path === 'cockpit-cid-vision')) {
+    throw new Error('Companion archive is missing the native vision binary');
+  }
 
   // 3. Copy app icon & compute SHA-256 checksums
   const iconName = `${appManifest.id}.png`;
@@ -452,7 +462,7 @@ function main() {
   fs.writeFileSync(path.join(DIST_DIR, 'mgu-store.json'), JSON.stringify(mguStoreMeta, null, 2) + '\n', 'utf8');
 
   console.log(`[build_catalog] Built ${appTgzName} (${appTgzSize} B, ${appVerified.entryCount} files, sha256=${appTgzSha.slice(0, 12)}...)`);
-  console.log(`[build_catalog] Built ${toolTgzName} (${toolTgzSize} B, sha256=${toolTgzSha.slice(0, 12)}...)`);
+  console.log(`[build_catalog] ${opts.toolArchive ? 'Reused' : 'Built'} ${toolTgzName} (${toolTgzSize} B, sha256=${toolTgzSha.slice(0, 12)}...)`);
   console.log(`[build_catalog] Schema 2 catalog.json (${allComponents.length} components) & mgu-store.json written for ${opts.repo} @ ${tag}${opts.dryRun ? ' (dry-run)' : ''}`);
 }
 

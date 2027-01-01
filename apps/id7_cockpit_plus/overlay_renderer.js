@@ -1920,7 +1920,8 @@ class OverlayRenderer {
         this.bezelMaskMode = maskModeNum === 4 ? 'g06_bezel' : (maskModeNum === 1 ? 'oem_feathered' : 'off');
         if (!this.cr) return;
 
-        const key = effectiveMode + '|' + maskModeNum + '|' + featherPx + '|' + (this.crHostMaskBezel ? '1' : '0');
+        const extendSkirt = maskModeNum === 4 && this.cr.hostMaskBezelSkirt === true;
+        const key = effectiveMode + '|' + maskModeNum + '|' + featherPx + '|' + Number(this.crHostMaskBezel) + '|' + Number(extendSkirt);
         let needReconcile = false;
         if (wantsHost && !sleeping) {
             if (this.ready && this.wazeShowing && !this.isMapHostedLive()) {
@@ -1940,6 +1941,10 @@ class OverlayRenderer {
         if (wantsHost) {
             if (typeof this.cr.host === 'function') {
                 const baseRect = this._fullviewHostRect(maskModeNum === 1);
+                if (extendSkirt) {
+                    baseRect.x -= 8;
+                    baseRect.w += 8;
+                }
                 const hostOpts = maskModeNum > 0
                     ? Object.assign(baseRect, { mask_mode: maskModeNum, mask_feather: featherPx })
                     : baseRect;

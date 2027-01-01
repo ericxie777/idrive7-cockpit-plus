@@ -17,6 +17,8 @@ def verify_catalog(cat, pins, base, exclude=(), repo=REPO, tag=None):
         "waze-on-cluster": pins["wazeOnClusterVersion"],
         "robertn_waze_cluster": pins["robertnWazeAppVersion"],
     }
+    if tag == "eric-v0.10.10-r12":
+        expected = {"cockpit-fullview": pins["companionVersion"]}
     for cid in exclude:
         expected.pop(cid, None)
     result = []
@@ -50,6 +52,11 @@ def main():
     if eric_r11:
         args.remove("--eric-r11-cluster")
         exclude.extend(("waze-on-cluster", "robertn_waze_cluster"))
+    eric_r12 = "--eric-r12-companion" in args
+    if eric_r12:
+        args.remove("--eric-r12-companion")
+    if eric_r11 and eric_r12:
+        raise ValueError("Choose a single Eric artifact source")
     pos = []
     i = 0
     while i < len(args):
@@ -65,8 +72,10 @@ def main():
     dest = pathlib.Path(dest)
     dest.mkdir(parents=True, exist_ok=False)
     pins = json.loads(subprocess.check_output(["node", "-e", "console.log(JSON.stringify(require('./native/fullview-patch.js').UPSTREAM_PINS))"]))
-    repo = "ericxie777/idrive7-cockpit-plus" if eric_r11 else REPO
-    tag = "eric-v0.10.10-r11" if eric_r11 else "v" + base
+    if eric_r12:
+        pins["companionVersion"] = json.loads(pathlib.Path("tools/cockpit-fullview/component.json").read_text())["version"]
+    repo = "ericxie777/idrive7-cockpit-plus" if eric_r11 or eric_r12 else REPO
+    tag = "eric-v0.10.10-r12" if eric_r12 else "eric-v0.10.10-r11" if eric_r11 else "v" + base
 
     def get(name):
         subprocess.run(["gh", "release", "download", tag, "--repo", repo, "--pattern", name, "--dir", str(dest)], check=True)
