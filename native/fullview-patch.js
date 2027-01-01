@@ -16,7 +16,7 @@ const path = require('path');
 const UPSTREAM_PINS = {
   idriveAppsRepo: 'robertnisipeanu/idrive-apps',
   idriveAppsCommit: '2cafdd61153b2b285aa34c2ba6c79347f2b53926',
-  clusterRenderVersion: '2.9.20',
+  clusterRenderVersion: '2.9.21',
   wazeOnClusterVersion: '2.9.19',
   robertnWazeAppVersion: '0.7.1'
 };
@@ -120,7 +120,9 @@ const MASK_VIDEO_SHADERS_CPP = [
   '                ma = 1.0;',
   '            } else {',
   '                float sd = g06_bezel_sdf(vec2(ax, wy));',
-  '                ma = 1.0 - smoothstep(8.4, 9.8, sd);',
+  '                float cruiseZone = step(wx, 960.0) * smoothstep(110.0, 155.0, wy) * (1.0 - smoothstep(475.0, 520.0, wy));',
+  '                float skirtEnd = 8.4 + 15.6 * cruiseZone;',
+  '                ma = 1.0 - smoothstep(skirtEnd, skirtEnd + 1.4, sd);',
   '                float bezelIn = smoothstep(-3.4, -2.2, sd);',
   '                float outerBlack = smoothstep(2.6, 3.8, sd);',
   '                if (bezelIn > 0.001 && ma > 0.001) {',
@@ -307,7 +309,9 @@ void main() {
                 ma = 1.0;
             } else {
                 float sd = g06_bezel_sdf(vec2(ax, wy));
-                ma = 1.0 - smoothstep(8.4, 9.8, sd);
+                float cruiseZone = step(wx, 960.0) * smoothstep(110.0, 155.0, wy) * (1.0 - smoothstep(475.0, 520.0, wy));
+                float skirtEnd = 8.4 + 15.6 * cruiseZone;
+                ma = 1.0 - smoothstep(skirtEnd, skirtEnd + 1.4, sd);
                 float bezelIn = smoothstep(-3.4, -2.2, sd);
                 float outerBlack = smoothstep(2.6, 3.8, sd);
                 if (bezelIn > 0.001 && ma > 0.001) {

@@ -4461,7 +4461,7 @@ class OverlayRenderer {
                     (showBsLine1 && !showBsLine2 && bsGearStr && belowSpeedLine1 !== 'power') ||
                     (!showBsLine1 && showBsLine2 && bsGearStr && belowSpeedLine2 !== 'power')
                 );
-                bs1bH = needSecondRow ? 64 : 38;
+                bs1bH = needSecondRow ? 66 : 38;
             } else if (willAttachGear1B) {
                 bs1bH = 38;
             }
@@ -6243,21 +6243,27 @@ class OverlayRenderer {
             const l2IsPower = Boolean(attachOpts && attachOpts.line2Mode === 'power');
             const gStr = String(gearStr || '').trim();
 
-            // R1 styled row: bold prominent RPM digits + subtle small 'RPM' + optional bold '· D2'
-            const drawUnifiedRow = (rawStr, inlineGear, baseY, numInk) => {
+            // R1 styled row: bold prominent RPM digits + readable 'RPM' + bold '· D2';
+            // primary row (Row 1) is slightly larger than secondary row (Row 2) for clear hierarchy.
+            const drawUnifiedRow = (rawStr, inlineGear, baseY, numInk, isPrimary) => {
                 const s = String(rawStr || '').trim();
                 const rpmMatch = /^(\d+|--)\s*(?:\/\s*\d+\s*)?RPM(?:\s+(.*))?$/i.exec(s);
                 if (rpmMatch) {
                     const rpmNum = rpmMatch[1];
                     const tail = (!inlineGear && rpmMatch[2]) ? String(rpmMatch[2]).trim() : '';
-                    const scales = [1.0, 0.9, 0.8];
+                    const baseNum = isPrimary ? 23 : 19;
+                    const baseUnit = isPrimary ? 16 : 14;
+                    const baseSep = isPrimary ? 18 : 15;
+                    const baseGear = isPrimary ? 22 : 18;
+                    const baseTail = isPrimary ? 15 : 13;
+                    const scales = [1.0, 0.9, 0.82, 0.74];
                     for (let si = 0; si < scales.length; si++) {
                         const sc = scales[si];
-                        const szNum = Math.round(20 * sc);
-                        const szUnit = Math.round(12 * sc);
-                        const szSep = Math.round(16 * sc);
-                        const szGear = Math.round(19 * sc);
-                        const szTail = Math.round(13 * sc);
+                        const szNum = Math.round(baseNum * sc);
+                        const szUnit = Math.round(baseUnit * sc);
+                        const szSep = Math.round(baseSep * sc);
+                        const szGear = Math.round(baseGear * sc);
+                        const szTail = Math.round(baseTail * sc);
                         const wNum = cv.textWidth(rpmNum, szNum, { font: 'map_semibold', literal: true });
                         const wUnit = cv.textWidth(' RPM', szUnit, { font: 'map_medium', literal: true });
                         const wSep = (inlineGear || tail) ? cv.textWidth(inlineGear ? ' · ' : '  ', szSep, { font: 'map_medium', literal: true }) : 0;
@@ -6282,31 +6288,32 @@ class OverlayRenderer {
                 }
                 const combined = inlineGear ? (s ? (s + ' · ' + inlineGear) : inlineGear) : s;
                 if (!combined) return;
-                const fit = fitTextLine(cv, combined, maxW, [20, 18, 16, 14, 13], 'map_semibold');
+                const sizes = isPrimary ? [22, 20, 18, 16, 14] : [18, 17, 16, 14, 13];
+                const fit = fitTextLine(cv, combined, maxW, sizes, 'map_semibold');
                 drawTextClean(cv, fit.text, cx, baseY, fit.size, numInk, { font: 'map_semibold', align: 'center' });
             };
 
             if (drawL1 && drawL2) {
                 const gearOn1 = Boolean(gStr && l1IsPower && !l2IsPower);
                 const gearOn2 = Boolean(gStr && !gearOn1);
-                drawUnifiedRow(l1Str, gearOn1 ? gStr : '', 26, l1Ink);
-                drawUnifiedRow(l2Str, gearOn2 ? gStr : '', 51, l2Ink);
+                drawUnifiedRow(l1Str, gearOn1 ? gStr : '', 28, l1Ink, true);
+                drawUnifiedRow(l2Str, gearOn2 ? gStr : '', 54, l2Ink, false);
             } else if (drawL1) {
                 if (gStr && l1IsPower) {
-                    drawUnifiedRow(l1Str, gStr, 26, l1Ink);
+                    drawUnifiedRow(l1Str, gStr, 27, l1Ink, true);
                 } else {
-                    drawUnifiedRow(l1Str, '', 26, l1Ink);
-                    if (gStr) drawTextClean(cv, gStr, cx, 51, 20, priInk, { font: 'map_semibold', align: 'center' });
+                    drawUnifiedRow(l1Str, '', 28, l1Ink, true);
+                    if (gStr) drawTextClean(cv, gStr, cx, 54, 19, priInk, { font: 'map_semibold', align: 'center' });
                 }
             } else if (drawL2 && l2Str) {
                 if (gStr && l2IsPower) {
-                    drawUnifiedRow(l2Str, gStr, 26, l2Ink);
+                    drawUnifiedRow(l2Str, gStr, 27, l2Ink, true);
                 } else {
-                    drawUnifiedRow(l2Str, '', 26, l2Ink);
-                    if (gStr) drawTextClean(cv, gStr, cx, 51, 20, priInk, { font: 'map_semibold', align: 'center' });
+                    drawUnifiedRow(l2Str, '', 28, l2Ink, true);
+                    if (gStr) drawTextClean(cv, gStr, cx, 54, 19, priInk, { font: 'map_semibold', align: 'center' });
                 }
             } else if (gStr) {
-                drawTextClean(cv, gStr, cx, 26, 20, priInk, { font: 'map_semibold', align: 'center' });
+                drawTextClean(cv, gStr, cx, 27, 22, priInk, { font: 'map_semibold', align: 'center' });
             }
             return;
         }
@@ -8631,20 +8638,20 @@ class OverlayRenderer {
         const sc = clamp(Number(scaleOpt) || 1.0, 0.75, 1.45);
         const txtOff = clamp(Math.round(Number(textOffsetXOpt) || 0), -80, 80);
 
-        const padX = Math.max(10, Math.round(16 * sc));
+        const padX = Math.max(8, Math.round(13 * sc));
         const arrowScale = clamp((cv.h * .51) / 80, .40, .95);
         const arrowW = Math.round(80 * arrowScale);
-        const arrowGap = Math.max(8, Math.round(12 * sc));
+        const arrowGap = Math.max(8, Math.round(11 * sc));
         const badge = guide.exitBadge ? String(guide.exitBadge).trim() : '';
-        const badgeFont = Math.max(12, Math.round(16 * sc));
-        const badgeH = Math.max(20, Math.round(26 * sc));
+        const badgeFont = Math.max(12, Math.round(17 * sc));
+        const badgeH = Math.max(20, Math.round(27 * sc));
         const bw = badge ? measureExitBadge(cv, badge, badgeFont, 'map_semibold') : 0;
-        const badgeGap = bw ? Math.max(6, Math.round(10 * sc)) : 0;
+        const badgeGap = bw ? Math.max(6, Math.round(9 * sc)) : 0;
         const distStr = guide.dist ? String(guide.dist) : '--';
         const unitStr = localizeNavDistanceUnit(guide.unit);
         const unitGap = Math.max(4, Math.round(6 * sc));
-        const distSizes = [36, 30, 26, 22].map(v => Math.max(15, Math.round(v * sc)));
-        const roadSizes = [24, 21, 18, 15].map(v => Math.max(12, Math.round(v * sc)));
+        const distSizes = [39, 33, 28, 24].map(v => Math.max(15, Math.round(v * sc)));
+        const roadSizes = [26, 23, 20, 17].map(v => Math.max(12, Math.round(v * sc)));
         const freeW = Math.max(60, cv.w - padX * 2);
         const fallbackRoad = guide.kind === 'destination' ? tr('Destination') :
             ((guide.kind === 'turn' && guide.dir === 'STRAIGHT_ON') ? tr('Continue straight') : tr('Ahead'));
@@ -8663,7 +8670,7 @@ class OverlayRenderer {
         const arrowLift = Math.round(1 * sc);
         const arrowMain = isLight ? [20, 28, 40, 255] : [255, 255, 255, 255];
         const arrowDim = isLight ? [148, 158, 174, 220] : [138, 145, 155, 225];
-        drawArrow(cv, guide, start + arrowW / 2, arrowCy - arrowLift, arrowScale * .84, arrowMain, arrowDim, { panelBold: true });
+        drawArrow(cv, guide, start + arrowW / 2, arrowCy - arrowLift, arrowScale * .88, arrowMain, arrowDim, { panelBold: true });
         const distY = Math.round(arrowCy + dFit.size * .34);
         const distX = start + arrowW + arrowGap;
         const dw = drawTxt(cv, dFit.text, distX, distY, dFit.size, ink, { font: 'map_semibold', align: 'left' });
@@ -8723,8 +8730,8 @@ class OverlayRenderer {
         const rawFull = [etaPrefix].concat(parts).filter(Boolean).join('   ');
         if (!rawFull) return false;
 
-        const etaSizes = [22, 20, 18, 16].map((v) => Math.max(12, Math.round(v * sc)));
-        const fit = fitTextLine(cv, rawFull, Math.max(80, cv.w - Math.round(28 * sc)), etaSizes, 'map_semibold', true);
+        const etaSizes = [24, 22, 19, 17].map((v) => Math.max(12, Math.round(v * sc)));
+        const fit = fitTextLine(cv, rawFull, Math.max(80, cv.w - Math.round(22 * sc)), etaSizes, 'map_semibold', true);
         const baseY = Math.round(cv.h / 2 + fit.size * 0.35);
         drawTxt(cv, fit.text, Math.round(cv.w / 2), baseY, fit.size, ink, { font: 'map_semibold', align: 'center' });
         return true;

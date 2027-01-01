@@ -33,4 +33,4 @@
   4. CarPlay 分屏（Dashboard）自适应 2D/3D 实景路口图识别与提取（`cockpit-fullview` `1.2.27`）；
   5. 上游 `v0.10.10` 全部新能力（右侧 BC 栏 GPU 卸载与持久记忆、HUD 实时地图投影 v2、M 仪表三档适配、`cluster-render` Dcsm2 会话匹配、BEV 六单位与媒体封面稳定性修复）；
   6. 仅编译修改过的 `cluster-render`（`2.9.20`）与 `cockpit-fullview`（`1.2.27`），直接复用上游 `v0.10.10` 未修改的 `waze-on-cluster`（`2.9.19`）与 `robertn_waze_cluster`（`0.7.1`）。
-- 当前版本：**`eric-v0.10.10-r10`**（MGU Store `0.10.1010`）：数字车速卡三档尺寸整体上调一档（`紧凑 176×132` / `标准 196×148` 默认 / `大号 216×162`），1B 车速卡按整卡总高度自动垂直居中于 `cy = 364`（与右侧媒体中轴对齐，手动偏移直接平移中心点），右侧多媒体封面与文字下移贴近进度条（2 行模式 `+18 px` / 3 行模式 `+10 px`，同步 GPU 滚动标题条与页脚脏矩形）；全部原生配套组件保持不变（`cockpit-fullview 1.2.28`、`cluster-render 2.9.20`、`waze-on-cluster 2.9.19`、`robertn_waze_cluster 0.7.1`）。
+- 当前版本：**`eric-v0.10.10-r11`**（MGU Store `0.10.1011`）：1B 车速卡下方信息字号层级优化（`RPM` 放大至 `16 px`，第 1 行主信息 `23 px` 明显大于第 2 行 `18 px`）；导航主卡与 ETA 胶囊卡适度收窄留白边距并放大各尺寸档位字号（主卡 `39/26 px`、ETA `24 px`）；`cluster-render`（升级至 `2.9.21`）在左侧定速巡航刻度外弧将纯黑遮罩裙边局部平滑加宽至 `24 px` 以遮盖原厂巡航绿标且避开油表刻度；未进入导航模式前在自动日夜模式下启用轻量仅测明暗模式（`needLane=false, needJunction=false`）使时速卡上车即跟随日夜主题；其余原生组件不变（`cockpit-fullview 1.2.28`、`waze-on-cluster 2.9.19`、`robertn_waze_cluster 0.7.1`）。

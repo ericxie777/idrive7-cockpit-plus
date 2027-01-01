@@ -627,18 +627,26 @@ function isStationaryForDemo(tel) {
                 const expSt = diagRecorder.getStatus(now).exportState;
                 if (expSt && (expSt.active || expSt.busy)) diagRecorder.stopExportServer();
             }
-            // Allow active CarPlay/AA route capture even while parked in P (0% CPU whenever no route is active or car is sleeping)
-            const wantDaemon = Boolean(appOn && isProjNav && !sleeping && !cockpitMenuForeground && (wantCidJunc || wantCidLane));
+            // Allow active CarPlay/AA route capture even while parked in P (0% CPU when sleeping or in menu).
+            // Also allow lightweight theme-only polling (needLane=false, needJunction=false) before navigation starts
+            // when cardThemeMode === 'auto' so the speed card follows day/night map theme immediately on startup.
+            const wantNavDaemon = Boolean(appOn && isProjNav && !sleeping && !cockpitMenuForeground && (wantCidJunc || wantCidLane));
+            const wantThemeOnly = Boolean(
+                appOn && !sleeping && !cockpitMenuForeground && cluster &&
+                (settings.get('cardThemeMode') || 'auto') === 'auto' &&
+                ((hn && hn.screenOwner === 'PROJECTED') || !(hn && hn.screenSeq))
+            );
+            const wantDaemon = Boolean(wantNavDaemon || wantThemeOnly);
             visionClient.updateControl({
                 active: wantDaemon,
                 screenOwner: hn && hn.screenOwner,
                 screenSeq: hn && hn.screenSeq,
                 laneEpoch: isProjNav ? hn.laneEpoch : 0, laneRange: hn && hn.laneRange,
-                needLane: wantDaemon && wantCidLane,
-                needJunction: wantDaemon && wantCidJunc,
+                needLane: wantNavDaemon && wantCidLane,
+                needJunction: wantNavDaemon && wantCidJunc,
                 calibrate: false, // active phone sessions are merged by updateControl
                 laneOutputMode: sleeping ? 'cutout' : laneOutputMode,
-                recordFrames: Boolean(wantDaemon && diagRecorder.active),
+                recordFrames: Boolean(wantNavDaemon && diagRecorder.active),
                 laneTrace: !sleeping && appOn && diagRecorder.active ? diagRecorder.session : '',
             }, now);
             const liveVision = visionClient.pollState(now);
@@ -667,11 +675,11 @@ function isStationaryForDemo(tel) {
                     frames: liveVision.frames || 0,
                     imagePoolKB: liveVision.imagePoolKB || 0,
                     side: liveVision.side || 'unknown',
-                    capture: sleeping ? 'sleep' : !appOn ? 'off' : !isProjNav ? 'no_projection' :
-                        cockpitMenuForeground ? 'menu' : !wantDaemon ? 'disabled' :
-                        !liveVision.grabberAlive ? 'waiting' : 'active',
-                    needLane: wantDaemon && wantCidLane,
-                    needJunction: wantDaemon && wantCidJunc,
+                    capture: sleeping ? 'sleep' : !appOn ? 'off' : cockpitMenuForeground ? 'menu' :
+                        !wantDaemon ? (!isProjNav ? 'no_projection' : 'disabled') :
+                        !liveVision.grabberAlive ? 'waiting' : (wantNavDaemon ? 'active' : 'theme_only'),
+                    needLane: wantNavDaemon && wantCidLane,
+                    needJunction: wantNavDaemon && wantCidJunc,
                     detected: liveVision.detected,
                     laneHeld: liveVision.laneHeld,
                     screenOwner: hn && hn.screenOwner,

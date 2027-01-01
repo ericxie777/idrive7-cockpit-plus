@@ -4063,7 +4063,7 @@ function inBox(x, y, box) {
                         const road = draws.filter(d=>d.str==='Main St').slice(-1)[0];
                         assert(n && u && badge && road, 'Distances and labels must be fully rendered');
                         assert.strictEqual(road.size,u.size);
-                        assert.strictEqual(n.size,Math.round(36*scale));
+                        assert.strictEqual(n.size,Math.round(39*scale));
                         assert.strictEqual(n.y,u.y);
                         assert.strictEqual(n.opts.font,'map_semibold');
                         assert.strictEqual(road.opts.font,u.opts.font);
@@ -8857,13 +8857,13 @@ function inBox(x, y, box) {
         assert.strictEqual(mg.visible, true, 'offline-changed GPU marquee must reveal once drained');
         rReal.close();
 
-        // 8. app.json must keep default 192 MB budget (no memoryKB override), brakeIndicator default 'off', and synced 0.10.1010 / 1.2.28 / 2.9.19 / 2.9.20 versions
+        // 8. app.json must keep default 192 MB budget (no memoryKB override), brakeIndicator default 'off', and synced 0.10.1011 / 1.2.28 / 2.9.19 / 2.9.21 versions
         const appSpec2 = JSON.parse(fs.readFileSync(path.join(APP_DIR, 'app.json'), 'utf8'));
         assert.strictEqual(appSpec2.memoryKB, undefined, 'app.json must NOT set memoryKB override');
-        assert.strictEqual(appSpec2.version, '0.10.1010', 'app.json version must be 0.10.1010');
+        assert.strictEqual(appSpec2.version, '0.10.1011', 'app.json version must be 0.10.1011');
         assert.strictEqual(appSpec2.requires['cockpit-fullview'], '1.2.28', 'app.json must require cockpit-fullview 1.2.28');
         assert.strictEqual(appSpec2.requires['waze-on-cluster'], '2.9.19', 'app.json must require waze-on-cluster 2.9.19');
-        assert.strictEqual(appSpec2.requires['cluster-render'], '2.9.20', 'app.json must require cluster-render 2.9.20');
+        assert.strictEqual(appSpec2.requires['cluster-render'], '2.9.21', 'app.json must require cluster-render 2.9.21');
         const brakeItem = appSpec2.settings.find((it) => it && it.key === 'brakeIndicator');
         assert.strictEqual(brakeItem && brakeItem.default, 'off', 'brakeIndicator default in app.json must be off');
         r.close();

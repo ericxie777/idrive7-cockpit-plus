@@ -18,7 +18,7 @@ All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENS
 | --- | --- |
 | ![Day in-car photo](docs/images/eric/realcar-day.jpg) | ![Night in-car photo](docs/images/eric/realcar-night.jpg) |
 
-## Software-Rendered Visual Preview (`eric-v0.10.10-r10`)
+## Software-Rendered Visual Preview (`eric-v0.10.10-r11`)
 
 | Day FullView (Auto Light Plates + 1B Unified Speed Card + Option A Brake Bar + Borderless Junction) | Night FullView (Auto Dark Plates + 1B Unified Speed+Gear Card + Hidden Idle Brake Bar + Borderless Junction) |
 | --- | --- |
@@ -76,7 +76,7 @@ All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENS
 ## Releases & Versioning
 
 - Release tags follow `eric-vMAJOR.MINOR.PATCH-rREV` (starting at `r1` per upstream release).
-- MGU Store app versions encode as `MAJOR.MINOR.(PATCH*100+REV)` (`REV` 1–99). Current release: **`eric-v0.10.10-r10`** (MGU **`0.10.1010`**).
+- MGU Store app versions encode as `MAJOR.MINOR.(PATCH*100+REV)` (`REV` 1–99). Current release: **`eric-v0.10.10-r11`** (MGU **`0.10.1011`**).
 - Always install and verify while parked. See [Releases](https://github.com/ericxie777/idrive7-cockpit-plus/releases) for packages.
 
 Original author: Hyperionism (国境线). See [LICENSE](LICENSE) and [NOTICE](NOTICE).
