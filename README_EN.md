@@ -6,11 +6,13 @@
 [![Issues](https://img.shields.io/github/issues/ericxie777/idrive7-cockpit-plus?label=Issues)](https://github.com/ericxie777/idrive7-cockpit-plus/issues)
 [![License](https://img.shields.io/github/license/ericxie777/idrive7-cockpit-plus)](LICENSE)
 
-Personal derivative of [Hyperionism / idrive7-cockpit-plus](https://github.com/Hyperionism/idrive7-cockpit-plus) (based on upstream `v0.10.10`), maintained by [ericxie777](https://github.com/ericxie777) for **2022 BMW X6 G06 30i (iDrive 7 · MGU + KOMBI4)**.
+Personal derivative of [Hyperionism / idrive7-cockpit-plus](https://github.com/Hyperionism/idrive7-cockpit-plus) (based on upstream `v0.10.12`), maintained by [ericxie777](https://github.com/ericxie777) for **2022 BMW X6 G06 30i (iDrive 7 · MGU + KOMBI4)**.
 
 All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENSE) (`GPL-3.0-only`), and [NOTICE](NOTICE) terms are preserved. Unmodified upstream components are reused as-is without recompilation.
 
 [中文说明](README.md) · [Issues](https://github.com/ericxie777/idrive7-cockpit-plus/issues) · [Discussions](https://github.com/ericxie777/idrive7-cockpit-plus/discussions)
+
+**Current release [eric-v0.10.12-r1](https://github.com/ericxie777/idrive7-cockpit-plus/releases/tag/eric-v0.10.12-r1)** · MGU Store `0.10.1201` · [Store catalog](https://github.com/ericxie777/idrive7-cockpit-plus/releases/download/catalog/catalog.json)
 
 ## Real In-Car Photos (2022 BMW X6 G06 30i · `eric-v0.10.10-r8`)
 
@@ -26,11 +28,11 @@ All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENS
 
 *Note: The top pair are real in-car photographs on a 2022 BMW X6 G06; all other previews below are software-rendered directly by the project's actual rendering code with simulated map and guidance data. Always verify in-car layering and OEM safety yield behavior while parked.*
 
-## Complete Modifications Over Upstream Hyperionism v0.10.10
+## Fork Customizations on Hyperionism v0.10.12
 
-1. **Expanded G06 FullView Map & C∞ Smooth 1:1 BMW Optical Light-Pipe Bezel (`cluster-render 2.9.20`)**:
-   - **C∞ two-piece 5th-order polynomial SDF (`mask_mode=4`)**: Fitted to 12-point `CAL1` G06 homography calibration and pixel-traced OEM bezel centerline (`0.485 px` normal RMS, zero polygonal facets), using host rect `(72, 22, 1776, 632)` (`y <= 654`, keeping bottom gear/temperature regions untouched).
-   - **BMW Optical Light-Pipe cold-white bezel + black outer skirt**: Rendered directly in GLSL with a `5.5 px` pure cold-white core (`RGB(0.957, 0.976, 1.0)`), soft optical edge glow, and `5 px` pure-black outer skirt that cleanly masks any OEM white ring bleed at zero extra RAM/IPC cost.
+1. **Expanded G06 FullView Map & C∞ Smooth 1:1 BMW Optical Light-Pipe Bezel (`cluster-render 2.9.23`)**:
+   - **C∞ two-piece 5th-order polynomial SDF (`mask_mode=4`)**: Fitted to 12-point `CAL1` G06 homography calibration and pixel-traced OEM bezel centerline (`0.485 px` normal RMS, zero polygonal facets), using host rect `(64, 22, 1784, 632)` with cruise-marker masking and the original sampling rect `(72, 22, 1776, 632)` (`y <= 654`, keeping bottom gear/temperature regions untouched).
+   - **BMW Optical Light-Pipe cold-white bezel + black outer skirt**: Rendered directly in GLSL with a `5.5 px` pure cold-white core (`RGB(0.957, 0.976, 1.0)`), soft optical edge glow, and `5 px` pure-black outer skirt with a locally widened section along the left cruise-control scale.
    - **4 selectable map host modes**: **Expanded FullView + Optical Light-Pipe Bezel (default, `mask_mode=4`)**, **Classic FullView Map (`mask_mode=1`)**, **Center Small Map**, and **Pure Stock Map**.
    - **Fail-closed capability negotiation**: Adds `host_mask_bezel=1` negotiation, automatically falling back to `native` if mask shaders fail or mismatch.
 2. **Unified Typography & Chinese Distance Unit Localization**:
@@ -41,7 +43,7 @@ All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENS
    - Refactors `paintNaturalGlassPlate` (`inset = 0`) to remove all borders, top white-fog sheen (`sheenPeak`), and outer shadow stacks; preserves warning red/amber, EV cyan, and ICE media progress bar styling.
 4. **Navigation Main/Sub Cards, Bold Geometric Arrows & Centered ETA**:
    - Unifies turn-card and compact lane-card arrows with bold geometric paths (`drawPanelDirection` / `panelArrowPath` / `panelPolygon` / `panelBold` roundabout).
-   - Centered `400×110` turn card with a true **`2 px` gap** attached `400×44` native-first lane sub-card (Amap vision fallback) and whitespace-only centered ETA pill (no `·` / `|` separators).
+   - Centered `400×110` turn card with a true **`2 px` gap** attached `400×44` native-first lane sub-card (Amap vision fallback) and a centered ETA pill with whitespace separators. Standard cluster-panel ETA uses `400×42 px`, `23 px` type, and an `18 px` radius. Other size presets keep their existing scale factors.
 
    ![Navigation main card with 2 px attached lane sub-card (day auto light / night auto dark plates)](docs/images/eric/nav-lane-cards.png)
 
@@ -65,8 +67,14 @@ All original author attributions (**Hyperionism / 国境线**), [LICENSE](LICENS
    - Updates `classifyMapTheme()` to **1-second (`1000 ms` + 2 consecutive frames)** debounced day/night map theme classification for snappy automatic card theme switching.
 8. **Menu Cleanup, Upstream Component Reuse & CI Automation**:
    - Removes redundant menu items (`speedFontStyle`, `belowSpeedPlate`, `mapBezelFeather*`, `turnCardAlign`, `clusterCidLaneScale`) and automatically hides hybrid/EV-only settings (`hvSocGauge`, `iceChargeBar`, `evEffUnit`) on pure ICE vehicles.
-   - Reuses unmodified upstream `v0.10.10` packages (`waze-on-cluster 2.9.19`, `robertn_waze_cluster 0.7.1`) via `release/reuse_upstream.py`; only modified `cluster-render` (`2.9.20`) and `cockpit-fullview` (`1.2.27`) are built in CI.
+   - Reuses verified upstream `v0.10.12` packages (`waze-on-cluster 2.9.19` and `robertn_waze_cluster 0.7.1`) via `release/reuse_upstream.py`. This release builds `cluster-render 2.9.23` and `cockpit-fullview 1.2.30`.
    - Adds `eric-check.yml` (automated unit/syntax checks) and daily `upstream-sync.yml` (upstream release tracking).
+
+## What’s New in eric-v0.10.12-r1
+
+- Syncs the upstream M-cluster adaptation and drive-mode pause settings, plus improvements to BC page switching, CarPlay vision, and moving-map uploads. [Upstream v0.10.12 notes](docs/releases/v0.10.12.md)
+- Keeps the r13 defaults, G06 cold-white bezel and left-side cruise-marker masking. When the speed card shows RPM, the gear follows it. The Standard cluster-panel ETA pill uses `400×42 px`, `23 px` type, and an `18 px` radius.
+- Linux application and native `cluster-render` tests passed. In-car G06 cruise-marker coverage at set speeds of 50–70 km/h is pending verification.
 
 ## Feedback & Community
 

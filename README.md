@@ -6,11 +6,13 @@
 [![Issues](https://img.shields.io/github/issues/ericxie777/idrive7-cockpit-plus?label=Issues)](https://github.com/ericxie777/idrive7-cockpit-plus/issues)
 [![License](https://img.shields.io/github/license/ericxie777/idrive7-cockpit-plus)](LICENSE)
 
-本项目是基于 [Hyperionism / idrive7-cockpit-plus](https://github.com/Hyperionism/idrive7-cockpit-plus)（上游基线 `v0.10.10`）的个人定制分支，由 [ericxie777](https://github.com/ericxie777) 面向 **2022 BMW X6 G06 30i（iDrive 7 · MGU + KOMBI4）** 持续维护。
+本项目是基于 [Hyperionism / idrive7-cockpit-plus](https://github.com/Hyperionism/idrive7-cockpit-plus)（上游基线 `v0.10.12`）的个人定制分支，由 [ericxie777](https://github.com/ericxie777) 面向 **2022 BMW X6 G06 30i（iDrive 7 · MGU + KOMBI4）** 持续维护。
 
 项目完整保留原作者 **Hyperionism（国境线）** 署名、[LICENSE](LICENSE)（GPL-3.0-only）与 [NOTICE](NOTICE) 声明，并优先复用未修改的上游核心组件包，仅对实际改动的组件独立构建与管理版本。
 
 [English](README_EN.md) · [Issues 反馈](https://github.com/ericxie777/idrive7-cockpit-plus/issues) · [Discussions 讨论区](https://github.com/ericxie777/idrive7-cockpit-plus/discussions)
+
+**当前版本 [eric-v0.10.12-r1](https://github.com/ericxie777/idrive7-cockpit-plus/releases/tag/eric-v0.10.12-r1)** · MGU Store `0.10.1201` · [商店目录](https://github.com/ericxie777/idrive7-cockpit-plus/releases/download/catalog/catalog.json)
 
 ## 实车效果实拍（2022 BMW X6 G06 30i · `eric-v0.10.10-r8`）
 
@@ -26,11 +28,11 @@
 
 *说明：上方「实车效果实拍」为 2022 BMW X6 G06 实车拍摄；本节及下文其余示意图均由项目实际渲染代码与模拟地图/导航数据生成（非实车照片），仅用于展示排版与样式；不同车型实车图层覆盖与安全让位请以实车验证为准。*
 
-## 相对 Hyperionism 原版（v0.10.10）的完整修改清单
+## 相对 Hyperionism v0.10.12 的个人定制
 
-### 1. G06 满屏地图投影与 C∞ 1:1 原厂光导管冷白外框（`cluster-render 2.9.20`）
-- **1:1 C∞ 无限光滑连续轮廓（`mask_mode=4`）**：基于 2022 BMW X6 G06 实车 `CAL1` 12 点透视反算与逐像素原厂白框中心线追踪，采用上下双段 5 次连续光滑多项式 SDF（法向拟合 RMS 仅 `0.485 px`，彻底消除分段折角感），宿主矩形 `(72, 22, 1776, 632)`（严守 `y <= 654`，不侵入底部档位与温度区）。
-- **宝马原厂光导管冷白外框 + 纯黑外裙边**：直接在 GPU GLSL 着色器中绘制一整圈无缺口闭合外框——`5.5 px` 纯净冷白芯线（`RGB(0.957, 0.976, 1.0)`）+ 边缘微柔光 + 外缘 `5 px` 纯黑遮罩裙边，彻底覆盖原厂白框且零额外内存/IPC 开销。
+### 1. G06 满屏地图投影与 C∞ 1:1 原厂光导管冷白外框（`cluster-render 2.9.23`）
+- **1:1 C∞ 无限光滑连续轮廓（`mask_mode=4`）**：基于 2022 BMW X6 G06 实车 `CAL1` 12 点透视反算与逐像素原厂白框中心线追踪，采用上下双段 5 次连续光滑多项式 SDF（法向拟合 RMS 仅 `0.485 px`，彻底消除分段折角感），支持巡航补黑时的宿主矩形为 `(64, 22, 1784, 632)`，地图仍按原 `(72, 22, 1776, 632)` 区域取样（严守 `y <= 654`，不侵入底部档位与温度区）。
+- **宝马原厂光导管冷白外框 + 纯黑外裙边**：直接在 GPU GLSL 着色器中绘制一整圈无缺口闭合外框——`5.5 px` 纯净冷白芯线（`RGB(0.957, 0.976, 1.0)`）+ 边缘微柔光 + 外缘 `5 px` 纯黑遮罩裙边，用于覆盖原厂白框。左侧巡航刻度附近另有局部加宽的黑色遮罩。
 - **4 种地图显示模式自由切换**：默认启用「扩展全屏地图 + 原厂光导管外框（`mask_mode=4`）」，同时保留「原版全屏地图（保留原厂内圈 `mask_mode=1`）」、「中央小地图」与「原厂地图」。
 - **能力协商与 Fail-Closed 安全保护**：新增 `host_mask_bezel=1` 协商；若着色器编译失败或版本不匹配，自动拒接托管并安全回退至 `native` 模式。
 
@@ -46,7 +48,7 @@
 ### 4. 导航主副卡、粗体几何箭头与居中 ETA
 - **统一粗体几何转向与车道箭头**：在 `hud-nav.js` 与 `hud_nav_renderer.js` 中新增 `drawPanelDirection` / `panelArrowPath` / `panelPolygon` 与加粗环岛绘制（`panelBold`），使导航主卡转向箭头与车道副卡紧凑箭头保持完全一致的加粗现代几何轮廓。
 - **居中导航主卡 + `2 px` 附着式原生优先车道副卡**：导航主卡固定为居中 `400×110` 排版；当存在有效车道信息时，在主卡正下方以真实 **`2 px` 视觉间距**出现同宽 `400×44` 车道副卡，优先使用原生导航协议重绘，高德视觉识别作为回退路径。
-- **纯空格居中 ETA 胶囊**：去掉原版 `·` / `|` 分隔符，采用纯空格分隔居中排版（如 `19:21 到达  20分钟  7.8 公里`），阅读更轻盈。
+- **纯空格居中 ETA 胶囊**：去掉原版 `·` / `|` 分隔符，采用纯空格分隔居中排版（如 `19:21 到达  20分钟  7.8 公里`），仪表面板 ETA 标准档为 `400×42 px`、字号 `23 px`、圆角 `R18`，其余档位按原比例缩放。
 
 ![导航主卡与 2 px 附着式车道副卡（白天自动白透 / 夜间自动黑透效果）](docs/images/eric/nav-lane-cards.png)
 
@@ -65,14 +67,14 @@
 
 ![CarPlay 分屏自适应提取的 3D 实景路口图与无边框 r=18 圆角效果](docs/images/eric/junction-borderless.png)
 
-### 7. CarPlay 分屏（Dashboard）实景路口图自适应识别与日夜检测（`cockpit-fullview 1.2.28`）
+### 7. CarPlay 分屏（Dashboard）实景路口图自适应识别与日夜检测（`cockpit-fullview 1.2.30`）
 - **解除 CarPlay 分屏实景路口图限制**：在 `vision_core.cpp` 中新增 `findAdaptiveJunctionInDashboardCard()`，针对高德地图 CarPlay 分屏导航卡片下半区，采用双底色采样与四边动态自适应裁边算法，精准提取不同尺寸与白天/夜间卡片内嵌的 2D/3D 实景路口图送显至 HUD 与仪表右侧 BC 栏。
 - **1 秒极速防抖地图日夜主题检测**：通过 `classifyMapTheme()` 对主屏地图明暗状态进行 **1 秒（`1000 ms` + 连续 2 帧确认）**防抖识别并同步切换卡片日夜主题。
 
 ### 8. 车机菜单精简、未修改上游原包复用与自动化工作流
 - **精简车机设置菜单与纯燃油车自动隐藏**：移除冗余的「数字车速字体风格」「车速下方数据底板样式」「地图羽化」「转向卡对齐」「车道缩放」等选项；检测到纯燃油车型（ICE）时自动隐藏「高压电池电量 %」「发动机充电状态条」「电耗单位」三项混动/电车专属项（混动与纯电车型仍正常显示）。
-- **未修改上游组件原版复用**：通过 `release/reuse_upstream.py` 直接复用 Hyperionism `v0.10.10` 官方已校验原包——`waze-on-cluster 2.9.19`（含 HUD 实时地图投屏 v2 与视觉纯净滤波 v5.1）与 `robertn_waze_cluster 0.7.1`，仅在 CI 中独立编译本次修改的 `cluster-render`（`2.9.20`）与 `cockpit-fullview`（`1.2.27`）。
-- **自动化回归与上游同步检测**：新增 `.github/workflows/eric-check.yml`（推送与 PR 自动运行完整单测与语法检查）及 `.github/workflows/upstream-sync.yml`（每日定时检测上游新版本并自动创建同步 Issue）。
+- **未修改上游组件原版复用**：通过 `release/reuse_upstream.py` 直接复用 Hyperionism `v0.10.12` 官方已校验原包——`waze-on-cluster 2.9.19`（含 HUD 实时地图投屏 v2 与视觉纯净滤波 v5.1）与 `robertn_waze_cluster 0.7.1`，本版构建 `cluster-render 2.9.23` 与 `cockpit-fullview 1.2.30`。
+- **自动化回归与上游同步检测**：新增 `.github/workflows/eric-check.yml`（校验 `eric` 分支）和 `.github/workflows/ci.yml`（PR 的 Linux 回归）及 `.github/workflows/upstream-sync.yml`（每日定时检测上游新版本并自动创建同步 Issue）。
 
 ## 安装与更新
 
@@ -89,17 +91,18 @@
 ## 版本命名规则
 
 - GitHub 发布标签固定为 `eric-v主.次.补丁-r修订号`（每个上游版本从 `r1` 起算）。
-- MGU Store 应用版本号编码为 `主.次.(补丁×100+修订号)`（修订号 `1–99`）。例如 `eric-v0.10.10-r11` 对应 MGU 版本 `0.10.1011`。
+- MGU Store 应用版本号编码为 `主.次.(补丁×100+修订号)`（修订号 `1–99`）。例如 `eric-v0.10.12-r1` 对应 MGU 版本 `0.10.1201`。
 - 配套组件独立管理版本号，未修改时不随主应用递增。
 
 ## 发布记录
 
 <!-- eric-release-log:start -->
-### eric-v0.10.12-r1
+### eric-v0.10.12-r1 · 2027-01-02
 
-- 合并 Hyperionism v0.10.12，保留 G06 白框、巡航局部补黑和 r13 默认布局。
-- 仪表 ETA 标准档 400×42 px，字号 23 px，圆角 R18。
+- 同步上游 M 仪表适配与按驾驶模式暂停投屏，以及 BC 切页、CarPlay 视觉识别和移动地图传输优化。[上游 v0.10.12 更新说明](docs/releases/v0.10.12.md)
+- 延续 r13 的 G06 冷白外框、左侧巡航补黑和默认布局。车速卡启用 RPM 时，挡位跟在转速后。仪表面板 ETA 标准档为 `400×42 px`、字号 `23 px`、圆角 `R18`。
 - MGU Store 应用版本 `0.10.1201`，`cluster-render 2.9.23`，FullView Companion `1.2.30`。
+- Linux 应用回归和 `cluster-render` 原生测试通过。G06 实车在 50–70 km/h 定速巡航设定范围内的遮挡效果待复测。[发行包与说明](https://github.com/ericxie777/idrive7-cockpit-plus/releases/tag/eric-v0.10.12-r1)
 
 ### eric-v0.10.10-r13
 
