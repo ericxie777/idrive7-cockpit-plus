@@ -78,7 +78,7 @@
 
 - 适用于 BMW iDrive 7（MGU + KOMBI4），主要测试车型为 2022 BMW X6 G06 30i。
 - MGU Store 软件源：`ericxie777/idrive7-cockpit-plus`。
-- 请在**停车状态**下通过 MGU Store 安装或更新 `id7_cockpit_plus` 及配套组件（`cluster-render 2.9.22`、`cockpit-fullview 1.2.29`、`waze-on-cluster 2.9.19`），并在停车状态下核对仪表关键显示、告警灯与原厂让位功能；若出现异常，立即恢复原正常版本。
+- 请在**停车状态**下通过 MGU Store 安装或更新 `id7_cockpit_plus` 及配套组件（`cluster-render 2.9.23`、`cockpit-fullview 1.2.30`、`waze-on-cluster 2.9.19`），并在停车状态下核对仪表关键显示、告警灯与原厂让位功能；若出现异常，立即恢复原正常版本。
 - 首次安装配置指南请参考原项目：[Hyperionism / idrive7-cockpit-plus](https://github.com/Hyperionism/idrive7-cockpit-plus#安装与首次配置)。
 
 ## 反馈与交流
@@ -95,6 +95,12 @@
 ## 发布记录
 
 <!-- eric-release-log:start -->
+### eric-v0.10.12-r1
+
+- 合并 Hyperionism v0.10.12，保留 G06 白框、巡航局部补黑和 r13 默认布局。
+- 仪表 ETA 标准档 400×42 px，字号 23 px，圆角 R18。
+- MGU Store 应用版本 `0.10.1201`，`cluster-render 2.9.23`，FullView Companion `1.2.30`。
+
 ### eric-v0.10.10-r13
 
 - 新安装默认使用标准尺寸。转向卡导航全程常显，位置 Y 偏移 `+22 px`，ETA 为 `−30 px`。
