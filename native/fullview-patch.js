@@ -129,13 +129,11 @@ const MASK_VIDEO_SHADERS_CPP = [
   '                skirtEnd += 6.0 * extraSkirt;',
   '                ma = 1.0 - smoothstep(skirtEnd, skirtEnd + 1.4, sd);',
   '                if (extendSkirt && wx < 72.0) ma *= smoothstep(0.0, 0.25, extraSkirt);',
-  '                float bezelIn = smoothstep(-3.4, -2.2, sd);',
-  '                float outerBlack = smoothstep(2.6, 3.8, sd);',
+  '                float bezelIn = smoothstep(-2.4, -1.4, sd);',
   '                if (bezelIn > 0.001 && ma > 0.001) {',
-  '                    float bu = clamp(sd * (1.0 / 3.0), -1.0, 1.0);',
-  '                    float bCore = pow(max(0.0, 1.0 - bu * bu * 0.72), 0.55);',
-  '                    float bLum = clamp(0.78 + 0.22 * bCore, 0.0, 1.0);',
-  '                    vec3 bCol = mix(vec3(0.957, 0.976, 1.0) * bLum, vec3(0.0), outerBlack);',
+  '                    float rimBlend = smoothstep(1.4, 2.4, sd);',
+  '                    float rimFade = 1.0 - smoothstep(4.8, 6.1, sd);',
+  '                    vec3 bCol = mix(vec3(239.0, 246.0, 255.0), vec3(43.0, 52.0, 65.0), rimBlend) * (rimFade / 255.0);',
   '                    rgb = mix(rgb, bCol, bezelIn);',
   '                }',
   '            }',
@@ -324,13 +322,11 @@ void main() {
                 skirtEnd += 6.0 * extraSkirt;
                 ma = 1.0 - smoothstep(skirtEnd, skirtEnd + 1.4, sd);
                 if (extendSkirt && wx < 72.0) ma *= smoothstep(0.0, 0.25, extraSkirt);
-                float bezelIn = smoothstep(-3.4, -2.2, sd);
-                float outerBlack = smoothstep(2.6, 3.8, sd);
+                float bezelIn = smoothstep(-2.4, -1.4, sd);
                 if (bezelIn > 0.001 && ma > 0.001) {
-                    float bu = clamp(sd * (1.0 / 3.0), -1.0, 1.0);
-                    float bCore = pow(max(0.0, 1.0 - bu * bu * 0.72), 0.55);
-                    float bLum = clamp(0.78 + 0.22 * bCore, 0.0, 1.0);
-                    vec3 bCol = mix(vec3(0.957, 0.976, 1.0) * bLum, vec3(0.0), outerBlack);
+                    float rimBlend = smoothstep(1.4, 2.4, sd);
+                    float rimFade = 1.0 - smoothstep(4.8, 6.1, sd);
+                    vec3 bCol = mix(vec3(239.0, 246.0, 255.0), vec3(43.0, 52.0, 65.0), rimBlend) * (rimFade / 255.0);
                     c = mix(c, bCol, bezelIn);
                 }
             }
