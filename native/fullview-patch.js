@@ -16,7 +16,7 @@ const path = require('path');
 const UPSTREAM_PINS = {
   idriveAppsRepo: 'robertnisipeanu/idrive-apps',
   idriveAppsCommit: '2cafdd61153b2b285aa34c2ba6c79347f2b53926',
-  clusterRenderVersion: '2.9.23',
+  clusterRenderVersion: '2.9.24',
   wazeOnClusterVersion: '2.9.19',
   robertnWazeAppVersion: '0.7.1'
 };

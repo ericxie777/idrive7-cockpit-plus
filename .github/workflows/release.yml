@@ -156,17 +156,23 @@ jobs:
           BASE_VER: ${{ steps.meta.outputs.base_version }}
         run: python3 release/reuse_upstream.py --exclude cluster-render "$BASE_VER" /tmp/upstream-reuse
 
-      - name: Reuse verified r12 FullView Companion for Eric r13
-        if: github.repository == 'ericxie777/idrive7-cockpit-plus' && steps.meta.outputs.tag == 'eric-v0.10.10-r13'
+      - name: Reuse verified FullView Companion
+        if: github.repository == 'ericxie777/idrive7-cockpit-plus' && (steps.meta.outputs.tag == 'eric-v0.10.10-r13' || steps.meta.outputs.tag == 'eric-v0.10.12-r2')
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          BASE_VER: ${{ steps.meta.outputs.base_version }}
         run: |
-          git fetch --no-tags origin refs/tags/eric-v0.10.10-r12
+          case "$TAG" in
+            eric-v0.10.10-r13) SOURCE_TAG=eric-v0.10.10-r12; SOURCE_FLAG=--eric-r12-companion ;;
+            eric-v0.10.12-r2) SOURCE_TAG=eric-v0.10.12-r1; SOURCE_FLAG=--eric-v0.10.12-r1-companion ;;
+          esac
+          git fetch --no-tags origin "refs/tags/$SOURCE_TAG"
           git diff --exit-code FETCH_HEAD HEAD -- native/cockpit-cid-vision tools/cockpit-fullview apps/id7_cockpit_plus/bmw_font.js apps/id7_cockpit_plus/cjk_gothic.pack
-          python3 release/reuse_upstream.py --eric-r12-companion 0.10.10 /tmp/eric-r12-companion
+          python3 release/reuse_upstream.py "$SOURCE_FLAG" "$BASE_VER" /tmp/eric-companion-reuse
 
       - name: Build & test native C++ CID vision daemon (Ubuntu 18.04 MGU ABI)
-        if: github.repository != 'ericxie777/idrive7-cockpit-plus' || steps.meta.outputs.tag != 'eric-v0.10.10-r13'
+        if: github.repository != 'ericxie777/idrive7-cockpit-plus' || (steps.meta.outputs.tag != 'eric-v0.10.10-r13' && steps.meta.outputs.tag != 'eric-v0.10.12-r2')
         run: |
           docker run --rm -v "$PWD/native/cockpit-cid-vision:/src" -w /src ubuntu:18.04 bash -e -o pipefail -c "
             apt-get update -qq
@@ -191,9 +197,9 @@ jobs:
             EXTRA_CATS="/tmp/eric-r11-reuse/catalog.json,/tmp/upstream-reuse/catalog.json"
           fi
           TOOL_ARGS=()
-          if [[ "${{ steps.meta.outputs.tag }}" == "eric-v0.10.10-r13" ]]; then
+          if [[ "${{ steps.meta.outputs.tag }}" == "eric-v0.10.10-r13" || "${{ steps.meta.outputs.tag }}" == "eric-v0.10.12-r2" ]]; then
             CFV_VER=$(node -p "require('./tools/cockpit-fullview/component.json').version")
-            TOOL_ARGS=(--tool-archive "/tmp/eric-r12-companion/cockpit-fullview@${CFV_VER}.tgz")
+            TOOL_ARGS=(--tool-archive "/tmp/eric-companion-reuse/cockpit-fullview@${CFV_VER}.tgz")
           fi
           node release/build_catalog.js "${TOOL_ARGS[@]}" \
             --repo "${{ github.repository }}" \

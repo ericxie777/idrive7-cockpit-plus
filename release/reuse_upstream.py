@@ -8,6 +8,11 @@ import subprocess
 import sys
 
 REPO = "Hyperionism/idrive7-cockpit-plus"
+COMPANION_RELEASES = {
+    "--eric-r12-companion": "eric-v0.10.10-r12",
+    "--eric-v0.10.12-r1-companion": "eric-v0.10.12-r1",
+}
+
 def verify_catalog(cat, pins, base, exclude=(), repo=REPO, tag=None):
     tag = tag or "v" + base
     if cat.get("schema") != 2:
@@ -17,7 +22,7 @@ def verify_catalog(cat, pins, base, exclude=(), repo=REPO, tag=None):
         "waze-on-cluster": pins["wazeOnClusterVersion"],
         "robertn_waze_cluster": pins["robertnWazeAppVersion"],
     }
-    if tag == "eric-v0.10.10-r12":
+    if tag in COMPANION_RELEASES.values():
         expected = {"cockpit-fullview": pins["companionVersion"]}
     for cid in exclude:
         expected.pop(cid, None)
@@ -52,11 +57,14 @@ def main():
     if eric_r11:
         args.remove("--eric-r11-cluster")
         exclude.extend(("waze-on-cluster", "robertn_waze_cluster"))
-    eric_r12 = "--eric-r12-companion" in args
-    if eric_r12:
-        args.remove("--eric-r12-companion")
-    if eric_r11 and eric_r12:
+    companion_flags = [flag for flag in args if flag in COMPANION_RELEASES]
+    if len(companion_flags) + int(eric_r11) > 1:
         raise ValueError("Choose a single Eric artifact source")
+    companion_tag = None
+    if companion_flags:
+        flag = companion_flags[0]
+        args.remove(flag)
+        companion_tag = COMPANION_RELEASES[flag]
     pos = []
     i = 0
     while i < len(args):
@@ -72,10 +80,10 @@ def main():
     dest = pathlib.Path(dest)
     dest.mkdir(parents=True, exist_ok=False)
     pins = json.loads(subprocess.check_output(["node", "-e", "console.log(JSON.stringify(require('./native/fullview-patch.js').UPSTREAM_PINS))"]))
-    if eric_r12:
+    if companion_tag:
         pins["companionVersion"] = json.loads(pathlib.Path("tools/cockpit-fullview/component.json").read_text())["version"]
-    repo = "ericxie777/idrive7-cockpit-plus" if eric_r11 or eric_r12 else REPO
-    tag = "eric-v0.10.10-r12" if eric_r12 else "eric-v0.10.10-r11" if eric_r11 else "v" + base
+    repo = "ericxie777/idrive7-cockpit-plus" if eric_r11 or companion_tag else REPO
+    tag = companion_tag or ("eric-v0.10.10-r11" if eric_r11 else "v" + base)
 
     def get(name):
         subprocess.run(["gh", "release", "download", tag, "--repo", repo, "--pattern", name, "--dir", str(dest)], check=True)
